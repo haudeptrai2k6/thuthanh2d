@@ -1,5 +1,5 @@
 -- ============================================================
--- THU THANH 2D (TOWER DEFENSE) v8.1 - KHO DO + NUT TRON 3D + HOI MAU THANH + 3 SAO MAP + TOGGLE + XAC NHAN THOAT
+-- THU THANH 2D (TOWER DEFENSE) v12.2 - KHO DO + NUT TRON 3D + HOI MAU THANH + 3 SAO MAP + TOGGLE + XAC NHAN THOAT
 -- Full-Screen Mobile & PC | Tu dong luu ky luc | Phim tat PC: RightShift
 -- ============================================================
 local _ok, _err = pcall(function()
@@ -52,6 +52,7 @@ local oldGui = guiParent:FindFirstChild(GUI_NAME)
 if oldGui then pcall(function() oldGui:Destroy() end) end
 
 local connections = {}
+local FN = {}
 local function track(conn)
 	table.insert(connections, conn)
 	return conn
@@ -118,55 +119,84 @@ local MAPS = {
 	},
 }
 
+local STAGE_PATH_VARIANTS = {
+	{ {1, 2}, {12, 2}, {12, 5}, {3, 5}, {3, 8}, {14, 8} },
+	{ {1, 7}, {3, 7}, {3, 2}, {6, 2}, {6, 7}, {9, 7}, {9, 2}, {12, 2}, {12, 6}, {14, 6} },
+	{ {1, 8}, {11, 8}, {11, 5}, {2, 5}, {2, 2}, {14, 2} },
+	{ {1, 2}, {3, 2}, {3, 8}, {6, 8}, {6, 3}, {10, 3}, {10, 8}, {13, 8}, {13, 4}, {14, 4} },
+	{ {1, 2}, {6, 2}, {6, 5}, {2, 5}, {2, 8}, {9, 8}, {9, 2}, {14, 2} },
+	{ {1, 4}, {3, 4}, {3, 1}, {7, 1}, {7, 6}, {4, 6}, {4, 9}, {11, 9}, {11, 3}, {14, 3} },
+	{ {1, 5}, {4, 5}, {4, 8}, {11, 8}, {11, 5}, {7, 5}, {7, 2}, {14, 2} },
+	{ {1, 1}, {5, 1}, {5, 4}, {9, 4}, {9, 8}, {13, 8}, {13, 3}, {14, 3} },
+}
+
 local TOWERS = {
 	{
-		Id = "archer", Name = "Cung Thủ", Cost = 60, UpgradeCost = 55,
-		Damage = 26, Range = 138, FireRate = 0.54, ProjSpeed = 450,
+		Id = "archer", Name = "Cung Thủ", Cost = 70, UpgradeCost = 65,
+		Damage = 18, Range = 136, FireRate = 0.60, ProjSpeed = 450,
 		Kind = "Arrow", BaseCol = Color3.fromRGB(64, 176, 92), TopCol = Color3.fromRGB(168, 118, 56),
 		Accent = Color3.fromRGB(214, 186, 86), Desc = "Bắn nhanh, tầm rộng, mở trận ổn định"
 	},
 	{
-		Id = "frost", Name = "Băng Giá", Cost = 90, UpgradeCost = 80,
-		Damage = 18, Range = 132, FireRate = 0.82, ProjSpeed = 360, Slow = 0.44, SlowDur = 2.5,
+		Id = "frost", Name = "Băng Giá", Cost = 100, UpgradeCost = 90,
+		Damage = 14, Range = 130, FireRate = 0.88, ProjSpeed = 360, Slow = 0.40, SlowDur = 2.4,
 		Kind = "Frost", BaseCol = Color3.fromRGB(54, 152, 212), TopCol = Color3.fromRGB(132, 206, 224),
-		Accent = Color3.fromRGB(182, 222, 232), Desc = "Làm chậm quái 44% giữ nhịp phòng thủ"
+		Accent = Color3.fromRGB(182, 222, 232), Desc = "Làm chậm quái 40% giữ nhịp phòng thủ"
 	},
 	{
-		Id = "cannon", Name = "Đại Bác", Cost = 115, UpgradeCost = 95,
-		Damage = 58, Range = 124, FireRate = 1.24, ProjSpeed = 300, Splash = 66,
+		Id = "cannon", Name = "Đại Bác", Cost = 140, UpgradeCost = 120,
+		Damage = 46, Range = 124, FireRate = 1.35, ProjSpeed = 300, Splash = 60,
 		Kind = "Bomb", BaseCol = Color3.fromRGB(196, 82, 54), TopCol = Color3.fromRGB(58, 62, 76),
 		Accent = Color3.fromRGB(218, 128, 48), Desc = "Nổ diện rộng dọn đàn quái đông"
 	},
 	{
-		Id = "poison", Name = "Tháp Độc", Cost = 120, UpgradeCost = 100,
-		Damage = 22, Range = 136, FireRate = 0.80, ProjSpeed = 370, PoisonDps = 20, PoisonDur = 3.8,
+		Id = "poison", Name = "Tháp Độc", Cost = 160, UpgradeCost = 135,
+		Damage = 18, Range = 134, FireRate = 0.86, ProjSpeed = 370, PoisonDps = 16, PoisonDur = 3.6,
 		Kind = "Poison", BaseCol = Color3.fromRGB(48, 168, 72), TopCol = Color3.fromRGB(32, 92, 46),
 		Accent = Color3.fromRGB(118, 224, 72), Desc = "Độc rút máu bền bỉ khắc chế quái trâu"
 	},
 	{
-		Id = "buff", Name = "Tháp Buff", Cost = 140, UpgradeCost = 125,
-		Damage = 0, Range = 136, FireRate = 1.0, BuffDmg = 0.28, BuffRate = 0.20,
+		Id = "barracks", Name = "Bộ Binh", Cost = 180, UpgradeCost = 150,
+		Damage = 28, Range = 140, FireRate = 0.98,
+		Kind = "Barracks", BaseCol = Color3.fromRGB(78, 118, 184), TopCol = Color3.fromRGB(214, 178, 66),
+		Accent = Color3.fromRGB(112, 206, 238), Desc = "Triệu hồi 2 bộ binh chạy ra từ tháp, tự hồi máu & chặn quái"
+	},
+	{
+		Id = "buff", Name = "Tháp Buff", Cost = 210, UpgradeCost = 175,
+		Damage = 0, Range = 136, FireRate = 1.0, BuffDmg = 0.22, BuffRate = 0.15,
 		Kind = "Buff", BaseCol = Color3.fromRGB(204, 156, 38), TopCol = Color3.fromRGB(226, 204, 102),
-		Accent = Color3.fromRGB(232, 212, 84), Desc = "Tăng +28% ST & tốc bắn tháp quanh nó"
+		Accent = Color3.fromRGB(232, 212, 84), Desc = "Tăng +22% ST hoặc Tầm cho tháp quanh nó"
 	},
 	{
-		Id = "tesla", Name = "Lôi Điện", Cost = 165, UpgradeCost = 140,
-		Damage = 44, Range = 142, FireRate = 0.84, Chain = 4,
+		Id = "sniper", Name = "Bắn Tỉa", Cost = 240, UpgradeCost = 195,
+		Damage = 180, Range = 320, FireRate = 3.50, CritChance = 0.45,
+		Kind = "Sniper", BaseCol = Color3.fromRGB(56, 72, 92), TopCol = Color3.fromRGB(196, 204, 214),
+		Accent = Color3.fromRGB(232, 72, 62), Desc = "Tầm xa 320, 180 ST, 45% Headshot x3 sát thương & xuyên giáp"
+	},
+	{
+		Id = "tesla", Name = "Lôi Điện", Cost = 270, UpgradeCost = 220,
+		Damage = 40, Range = 142, FireRate = 0.90, Chain = 3,
 		Kind = "Lightning", BaseCol = Color3.fromRGB(142, 72, 212), TopCol = Color3.fromRGB(214, 192, 62),
-		Accent = Color3.fromRGB(112, 204, 228), Desc = "Sét chuỗi giật lan 4 mục tiêu liên tiếp"
+		Accent = Color3.fromRGB(112, 204, 228), Desc = "Sét chuỗi giật lan 3 mục tiêu liên tiếp"
 	},
 	{
-		Id = "laser", Name = "Laze Thần", Cost = 240, UpgradeCost = 205,
-		Damage = 116, Range = 168, FireRate = 1.02,
+		Id = "flame", Name = "Tháp Lửa", Cost = 300, UpgradeCost = 240,
+		Damage = 33, Range = 72, FireRate = 0.10, Splash = 46, BurnDps = 18, BurnDur = 3.2,
+		Kind = "Flame", BaseCol = Color3.fromRGB(218, 72, 34), TopCol = Color3.fromRGB(244, 172, 42),
+		Accent = Color3.fromRGB(252, 212, 64), Desc = "Tầm ngắn, phun hàng lửa siêu tốc 0.1s & thiêu đốt theo giây"
+	},
+	{
+		Id = "laser", Name = "Laze Thần", Cost = 2000, UpgradeCost = 1200,
+		Damage = 139, Range = 172, FireRate = 1.00,
 		Kind = "Laser", BaseCol = Color3.fromRGB(204, 58, 118), TopCol = Color3.fromRGB(224, 184, 54),
-		Accent = Color3.fromRGB(228, 92, 168), Desc = "Tia laze xuyên phá diệt Boss cực nhanh"
+		Accent = Color3.fromRGB(228, 92, 168), Desc = "C1-3 bắn thường (1.0s); lên C4+ bắn siêu tốc liên tục đa tia"
 	},
 }
 
 -- 2 LOAI BAY DAT TREN DUONG DI
 local TRAPS = {
-	spike = { Id = "spike", Name = "Bẫy Gai", Cost = 45, Damage = 42, Uses = 6, Slow = 0.35, Color = Color3.fromRGB(168, 178, 196) },
-	mine  = { Id = "mine",  Name = "Mìn Nổ",  Cost = 75, Damage = 185, Uses = 1, Splash = 68, Color = Color3.fromRGB(224, 68, 56) },
+	spike = { Id = "spike", Name = "Bẫy Gai", Cost = 45, Damage = 115, Uses = 7, Slow = 0.38, Color = Color3.fromRGB(168, 178, 196) },
+	mine  = { Id = "mine",  Name = "Mìn Nổ",  Cost = 75, Damage = 420, Uses = 1, Splash = 82, Color = Color3.fromRGB(224, 68, 56) },
 }
 
 -- CUA HANG HIEU UNG THAP & VU NO (MUA BANG SAO)
@@ -185,9 +215,9 @@ local function getTdSkin(id)
 end
 
 local DIFFICULTIES = {
-	{ Id = "easy",   Name = "Dễ",          Lives = 50, HpMult = 0.78, SpdMult = 0.95, StarMult = 1.0, Color = Color3.fromRGB(82, 206, 108),  Top = Color3.fromRGB(64, 196, 92),  Bot = Color3.fromRGB(28, 134, 54) },
-	{ Id = "normal", Name = "Bình Thường", Lives = 30, HpMult = 1.00, SpdMult = 1.00, StarMult = 1.3, Color = Color3.fromRGB(84, 178, 228),  Top = Color3.fromRGB(54, 152, 214), Bot = Color3.fromRGB(28, 92, 164) },
-	{ Id = "hard",   Name = "Khó",         Lives = 10, HpMult = 1.45, SpdMult = 1.05, StarMult = 1.8, Color = Color3.fromRGB(228, 148, 56),  Top = Color3.fromRGB(218, 94, 52),  Bot = Color3.fromRGB(154, 42, 32) },
+	{ Id = "easy",   Name = "Dễ",          Lives = 25, HpMult = 0.85, SpdMult = 0.95, GoldBonus = 0,   StarMult = 1.00, Color = Color3.fromRGB(82, 206, 108),  Top = Color3.fromRGB(64, 196, 92),  Bot = Color3.fromRGB(28, 134, 54) },
+	{ Id = "normal", Name = "Bình Thường", Lives = 20, HpMult = 1.25, SpdMult = 1.04, GoldBonus = 60,  StarMult = 1.65, Color = Color3.fromRGB(84, 178, 228),  Top = Color3.fromRGB(54, 152, 214), Bot = Color3.fromRGB(28, 92, 164) },
+	{ Id = "hard",   Name = "Khó",         Lives = 15, HpMult = 1.70, SpdMult = 1.10, GoldBonus = 130, StarMult = 2.50, Color = Color3.fromRGB(228, 148, 56),  Top = Color3.fromRGB(218, 94, 52),  Bot = Color3.fromRGB(154, 42, 32) },
 }
 
 local function getDiffDef(id)
@@ -198,23 +228,25 @@ local function getDiffDef(id)
 end
 
 local ENEMIES = {
-	slime            = { Name = "Slime Xanh",        HP = 65,   Speed = 54, Reward = 12,  Size = 22, Color = Color3.fromRGB(72, 198, 96),   Eye = Color3.fromRGB(20, 26, 22),   Damage = 1 },
-	goblin           = { Name = "Yêu Tinh Nhanh",    HP = 48,   Speed = 88, Reward = 14,  Size = 20, Color = Color3.fromRGB(214, 156, 48),  Eye = Color3.fromRGB(196, 46, 46),  Damage = 1 },
-	spider           = { Name = "Nhện Bóng Đêm",     HP = 72,   Speed = 82, Reward = 16,  Size = 22, Color = Color3.fromRGB(46, 38, 56),    Eye = Color3.fromRGB(228, 48, 54),  Damage = 1 },
-	bat              = { Name = "Dơi Ma Tím",        HP = 58,   Speed = 94, Reward = 16,  Size = 21, Color = Color3.fromRGB(118, 54, 178),  Eye = Color3.fromRGB(232, 92, 134), Damage = 1 },
-	skeleton         = { Name = "Xương Khô",         HP = 105,  Speed = 58, Reward = 18,  Size = 23, Color = Color3.fromRGB(208, 212, 220), Eye = Color3.fromRGB(22, 24, 34),   Damage = 1 },
-	knight           = { Name = "Hiệp Sĩ Giáp",      HP = 185,  Speed = 40, Reward = 24,  Size = 26, Color = Color3.fromRGB(122, 136, 162), Eye = Color3.fromRGB(76, 188, 216), Damage = 2 },
-	scorpion         = { Name = "Bọ Cạp Sa Mạc",     HP = 210,  Speed = 52, Reward = 26,  Size = 26, Color = Color3.fromRGB(186, 128, 54),  Eye = Color3.fromRGB(64, 212, 86),  Damage = 2 },
-	wraith           = { Name = "Ma Bóng Đêm",       HP = 120,  Speed = 72, Reward = 22,  Size = 24, Color = Color3.fromRGB(148, 86, 212),  Eye = Color3.fromRGB(220, 212, 228),Alpha = 0.25, Damage = 2 },
-	orc              = { Name = "Chằn Tinh Orc",     HP = 310,  Speed = 38, Reward = 34,  Size = 28, Color = Color3.fromRGB(74, 132, 54),   Eye = Color3.fromRGB(224, 68, 48),  Damage = 2 },
-	golem            = { Name = "Khổng Lồ Đá",       HP = 420,  Speed = 30, Reward = 45,  Size = 30, Color = Color3.fromRGB(156, 88, 62),   Eye = Color3.fromRGB(224, 182, 52), Damage = 3 },
-	boss             = { Name = "Rồng Hắc Ám",       HP = 1250, Speed = 34, Reward = 150, Size = 36, Color = Color3.fromRGB(198, 42, 66),   Eye = Color3.fromRGB(232, 196, 56), Boss = true, Damage = 5 },
-	cerberus         = { Name = "Chó Địa Ngục 3 Đầu",HP = 1900, Speed = 38, Reward = 210, Size = 38, Color = Color3.fromRGB(178, 36, 42),   Eye = Color3.fromRGB(234, 186, 48), Boss = true, Damage = 5 },
-	lich_boss        = { Name = "Pháp Sư Xương",     HP = 2250, Speed = 32, Reward = 240, Size = 38, Color = Color3.fromRGB(54, 34, 78),    Eye = Color3.fromRGB(118, 232, 134),Boss = true, HeroBoss = true, Damage = 6 },
-	titan_boss       = { Name = "Chúa Quỷ Dung Nham",HP = 2700, Speed = 30, Reward = 280, Size = 39, Color = Color3.fromRGB(142, 34, 28),   Eye = Color3.fromRGB(236, 152, 44), Boss = true, Damage = 6 },
-	dark_knight_boss = { Name = "Hắc Kỵ Sĩ Đen",     HP = 3400, Speed = 34, Reward = 340, Size = 40, Color = Color3.fromRGB(36, 32, 46),    Eye = Color3.fromRGB(224, 48, 72),  Boss = true, Damage = 7 },
-	phoenix_boss     = { Name = "Phượng Hoàng Lửa",  HP = 4200, Speed = 36, Reward = 420, Size = 41, Color = Color3.fromRGB(218, 86, 36),   Eye = Color3.fromRGB(238, 214, 72), Boss = true, HeroBoss = true, Damage = 8 },
-	hero_boss        = { Name = "Đế Vương Hư Không", HP = 5400, Speed = 28, Reward = 520, Size = 42, Color = Color3.fromRGB(48, 22, 88),    Eye = Color3.fromRGB(236, 196, 64), Boss = true, HeroBoss = true, Damage = 10 },
+	slime            = { Name = "Slime Xanh",        HP = 105,   Speed = 56, Reward = 12,  Size = 22, Color = Color3.fromRGB(72, 198, 96),   Eye = Color3.fromRGB(20, 26, 22),   Damage = 1 },
+	goblin           = { Name = "Yêu Tinh Nhanh",    HP = 78,    Speed = 90, Reward = 14,  Size = 20, Color = Color3.fromRGB(214, 156, 48),  Eye = Color3.fromRGB(196, 46, 46),  Damage = 1 },
+	spider           = { Name = "Nhện Bóng Đêm",     HP = 115,   Speed = 84, Reward = 16,  Size = 22, Color = Color3.fromRGB(46, 38, 56),    Eye = Color3.fromRGB(228, 48, 54),  Damage = 1 },
+	bat              = { Name = "Dơi Ma Tím",        HP = 95,    Speed = 96, Reward = 16,  Size = 21, Color = Color3.fromRGB(118, 54, 178),  Eye = Color3.fromRGB(232, 92, 134), Damage = 1 },
+	skeleton         = { Name = "Xương Khô",         HP = 175,   Speed = 60, Reward = 18,  Size = 23, Color = Color3.fromRGB(208, 212, 220), Eye = Color3.fromRGB(22, 24, 34),   Damage = 1 },
+	knight           = { Name = "Hiệp Sĩ Giáp",      HP = 310,   Speed = 44, Reward = 23,  Size = 26, Color = Color3.fromRGB(122, 136, 162), Eye = Color3.fromRGB(76, 188, 216), Damage = 2 },
+	scorpion         = { Name = "Bọ Cạp Sa Mạc",     HP = 350,   Speed = 55, Reward = 25,  Size = 26, Color = Color3.fromRGB(186, 128, 54),  Eye = Color3.fromRGB(64, 212, 86),  Damage = 2 },
+	wraith           = { Name = "Ma Bóng Đêm",       HP = 210,   Speed = 76, Reward = 22,  Size = 24, Color = Color3.fromRGB(148, 86, 212),  Eye = Color3.fromRGB(220, 212, 228),Alpha = 0.25, Damage = 2 },
+	orc              = { Name = "Chằn Tinh Orc",     HP = 520,   Speed = 42, Reward = 32,  Size = 28, Color = Color3.fromRGB(74, 132, 54),   Eye = Color3.fromRGB(224, 68, 48),  Damage = 2 },
+	golem            = { Name = "Khổng Lồ Đá",       HP = 740,   Speed = 34, Reward = 42,  Size = 30, Color = Color3.fromRGB(156, 88, 62),   Eye = Color3.fromRGB(224, 182, 52), Damage = 3 },
+	shielder         = { Name = "Quái Khiên",        HP = 460,   Speed = 48, Reward = 34,  Size = 27, Color = Color3.fromRGB(58, 122, 208),  Eye = Color3.fromRGB(238, 246, 255), Shielded = true, Damage = 2 },
+	healer           = { Name = "Quái Hồi Máu",      HP = 320,   Speed = 54, Reward = 36,  Size = 25, Color = Color3.fromRGB(58, 188, 128),  Eye = Color3.fromRGB(255, 246, 178), Healer = true, Damage = 2 },
+	boss             = { Name = "Rồng Hắc Ám",       HP = 2400,  Speed = 36, Reward = 150, Size = 36, Color = Color3.fromRGB(198, 42, 66),   Eye = Color3.fromRGB(232, 196, 56), Boss = true, Damage = 5 },
+	cerberus         = { Name = "Chó Địa Ngục 3 Đầu",HP = 3600,  Speed = 40, Reward = 205, Size = 38, Color = Color3.fromRGB(178, 36, 42),   Eye = Color3.fromRGB(234, 186, 48), Boss = true, Damage = 5 },
+	lich_boss        = { Name = "Pháp Sư Xương",     HP = 4400,  Speed = 34, Reward = 235, Size = 38, Color = Color3.fromRGB(54, 34, 78),    Eye = Color3.fromRGB(118, 232, 134),Boss = true, HeroBoss = true, Damage = 6 },
+	titan_boss       = { Name = "Chúa Quỷ Dung Nham",HP = 5400,  Speed = 32, Reward = 270, Size = 39, Color = Color3.fromRGB(142, 34, 28),   Eye = Color3.fromRGB(236, 152, 44), Boss = true, Damage = 6 },
+	dark_knight_boss = { Name = "Hắc Kỵ Sĩ Đen",     HP = 6800,  Speed = 36, Reward = 325, Size = 40, Color = Color3.fromRGB(36, 32, 46),    Eye = Color3.fromRGB(224, 48, 72),  Boss = true, Damage = 7 },
+	phoenix_boss     = { Name = "Phượng Hoàng Lửa",  HP = 8400,  Speed = 38, Reward = 400, Size = 41, Color = Color3.fromRGB(218, 86, 36),   Eye = Color3.fromRGB(238, 214, 72), Boss = true, HeroBoss = true, Damage = 8 },
+	hero_boss        = { Name = "Đế Vương Hư Không", HP = 11500, Speed = 30, Reward = 490, Size = 42, Color = Color3.fromRGB(48, 22, 88),    Eye = Color3.fromRGB(236, 196, 64), Boss = true, HeroBoss = true, Damage = 10 },
 }
 
 -- ============================================================
@@ -227,8 +259,9 @@ local saveState = {
 	TotalKills = 0,
 	Stars = 15,
 	Upgrades = { dmg = 0, gold = 0, lives = 0, skill = 0 },
-	SfxOn = true,
-	SfxVol = 0.7,
+	TowerUpgrades = { archer = 0, frost = 0, cannon = 0, poison = 0, buff = 0, tesla = 0, laser = 0, sniper = 0, barracks = 0, flame = 0 },
+	SkillUpgrades = { meteor = 0, bliz = 0, void = 0, spike = 0, mine = 0, goldbag = 0 },
+	StarMilestones = {},
 	LowFx = false,
 	Hide3D = false,
 	MapStars = { meadow = 0, desert = 0, citadel = 0, heroic_boss = 0, endless = 0 },
@@ -250,21 +283,21 @@ local saveState = {
 
 local function createDefaultQuests()
 	return {
-		{ Id = "kills",   Track = "kills", Title = "Tiêu diệt 50 quái vật",          Goal = 50,   Progress = 0, Reward = 10, Claimed = false },
-		{ Id = "boss",    Track = "boss",  Title = "Hạ gục 2 Boss bất kỳ",           Goal = 2,    Progress = 0, Reward = 12, Claimed = false },
-		{ Id = "skill",   Track = "skill", Title = "Dùng kỹ năng hoặc bẫy 5 lần",    Goal = 5,    Progress = 0, Reward = 8,  Claimed = false },
-		{ Id = "build",   Track = "build", Title = "Xây dựng 12 tòa tháp",           Goal = 12,   Progress = 0, Reward = 8,  Claimed = false },
-		{ Id = "tier3",   Track = "tier3", Title = "Nâng 3 tháp lên Cấp 3",          Goal = 3,    Progress = 0, Reward = 10, Claimed = false },
-		{ Id = "wave",    Track = "wave",  Title = "Vượt qua 10 đợt quái",           Goal = 10,   Progress = 0, Reward = 12, Claimed = false },
-		{ Id = "win",     Track = "win",   Title = "Chiến thắng 2 ải bất kỳ",        Goal = 2,    Progress = 0, Reward = 18, Claimed = false },
-		{ Id = "kills2",  Track = "kills", Title = "Tiêu diệt 250 quái vật",         Goal = 250,  Progress = 0, Reward = 25, Claimed = false },
-		{ Id = "kills3",  Track = "kills", Title = "Tiêu diệt 1,000 quái vật",       Goal = 1000, Progress = 0, Reward = 60, Claimed = false },
-		{ Id = "boss2",   Track = "boss",  Title = "Hạ gục 10 Boss bất kỳ",          Goal = 10,   Progress = 0, Reward = 35, Claimed = false },
-		{ Id = "skill2",  Track = "skill", Title = "Dùng kỹ năng hoặc bẫy 25 lần",   Goal = 25,   Progress = 0, Reward = 22, Claimed = false },
-		{ Id = "build2",  Track = "build", Title = "Xây dựng 50 tòa tháp",           Goal = 50,   Progress = 0, Reward = 25, Claimed = false },
-		{ Id = "tier3_2", Track = "tier3", Title = "Nâng 15 tháp lên Cấp 3",         Goal = 15,   Progress = 0, Reward = 30, Claimed = false },
-		{ Id = "wave2",   Track = "wave",  Title = "Vượt qua 50 đợt quái",           Goal = 50,   Progress = 0, Reward = 40, Claimed = false },
-		{ Id = "win2",    Track = "win",   Title = "Chiến thắng 10 ải bất kỳ",       Goal = 10,   Progress = 0, Reward = 55, Claimed = false },
+		{ Id = "kills",   Track = "kills", Title = "Tiêu diệt 50 quái vật",          Goal = 50,   Progress = 0, Reward = 18, Claimed = false },
+		{ Id = "boss",    Track = "boss",  Title = "Hạ gục 2 Boss bất kỳ",           Goal = 2,    Progress = 0, Reward = 22, Claimed = false },
+		{ Id = "skill",   Track = "skill", Title = "Dùng kỹ năng hoặc bẫy 5 lần",    Goal = 5,    Progress = 0, Reward = 15, Claimed = false },
+		{ Id = "build",   Track = "build", Title = "Xây dựng 12 tòa tháp",           Goal = 12,   Progress = 0, Reward = 15, Claimed = false },
+		{ Id = "tier3",   Track = "tier3", Title = "Nâng 3 tháp lên Cấp 3",          Goal = 3,    Progress = 0, Reward = 18, Claimed = false },
+		{ Id = "wave",    Track = "wave",  Title = "Vượt qua 10 đợt quái",           Goal = 10,   Progress = 0, Reward = 22, Claimed = false },
+		{ Id = "win",     Track = "win",   Title = "Chiến thắng 2 ải bất kỳ",        Goal = 2,    Progress = 0, Reward = 30, Claimed = false },
+		{ Id = "kills2",  Track = "kills", Title = "Tiêu diệt 250 quái vật",         Goal = 250,  Progress = 0, Reward = 42, Claimed = false },
+		{ Id = "kills3",  Track = "kills", Title = "Tiêu diệt 1,000 quái vật",       Goal = 1000, Progress = 0, Reward = 95, Claimed = false },
+		{ Id = "boss2",   Track = "boss",  Title = "Hạ gục 10 Boss bất kỳ",          Goal = 10,   Progress = 0, Reward = 58, Claimed = false },
+		{ Id = "skill2",  Track = "skill", Title = "Dùng kỹ năng hoặc bẫy 25 lần",   Goal = 25,   Progress = 0, Reward = 36, Claimed = false },
+		{ Id = "build2",  Track = "build", Title = "Xây dựng 50 tòa tháp",           Goal = 50,   Progress = 0, Reward = 40, Claimed = false },
+		{ Id = "tier3_2", Track = "tier3", Title = "Nâng 15 tháp lên Cấp 3",         Goal = 15,   Progress = 0, Reward = 48, Claimed = false },
+		{ Id = "wave2",   Track = "wave",  Title = "Vượt qua 50 đợt quái",           Goal = 50,   Progress = 0, Reward = 65, Claimed = false },
+		{ Id = "win2",    Track = "win",   Title = "Chiến thắng 10 ải bất kỳ",       Goal = 10,   Progress = 0, Reward = 90, Claimed = false },
 	}
 end
 saveState.Quests = createDefaultQuests()
@@ -275,7 +308,7 @@ local SHOP_SKILLS = {
 	{ Id = "void",    Kind = "skill", Name = "Hố Đen",         Cost = 5, Img = "sk_void",    Desc = "Hút và nghiền nát quái trong 3.2 giây",   Color = Color3.fromRGB(168, 56, 224) },
 	{ Id = "spike",   Kind = "skill", Name = "Bẫy Gai",        Cost = 3, Img = "icon_spike", Desc = "Đặt trên đường đi làm chậm & gây ST",     Color = Color3.fromRGB(142, 62, 212) },
 	{ Id = "mine",    Kind = "skill", Name = "Mìn Nổ",         Cost = 4, Img = "icon_mine",  Desc = "Nổ lớn khi quái giẫm lên trên đường",     Color = Color3.fromRGB(214, 72, 46) },
-	{ Id = "goldbag", Kind = "bag",   Name = "Túi Vàng Khẩn",  Cost = 5, Img = "icon_goldbag",  Desc = "Dùng trong trận nhận ngay +250 Vàng",     Color = Color3.fromRGB(232, 186, 46) },
+	{ Id = "goldbag", Kind = "bag",   Name = "Túi Vàng Khẩn",  Cost = 5, Img = "icon_goldbag",  Desc = "Dùng trong trận nhận ngay +1,000 Vàng",     Color = Color3.fromRGB(232, 186, 46) },
 }
 
 local PERM_UPGRADES = {
@@ -325,7 +358,6 @@ local function loadData()
 			end
 			if type(tbl.TotalKills) == "number" then saveState.TotalKills = tbl.TotalKills end
 			if type(tbl.Stars) == "number" then saveState.Stars = math.max(0, math.floor(tbl.Stars)) end
-			if type(tbl.SfxOn) == "boolean" then saveState.SfxOn = tbl.SfxOn end
 			if type(tbl.LowFx) == "boolean" then saveState.LowFx = tbl.LowFx end
 			if type(tbl.Hide3D) == "boolean" then saveState.Hide3D = tbl.Hide3D end
 			if type(tbl.StageUnlocked) == "table" then for k, v in pairs(tbl.StageUnlocked) do saveState.StageUnlocked[k] = math.clamp(tonumber(v) or 1, 1, 7) end end
@@ -335,13 +367,23 @@ local function loadData()
 			if type(tbl.UsedCodes) == "table" then for k, v in pairs(tbl.UsedCodes) do if v == true then saveState.UsedCodes[k] = true end end end
 			if type(tbl.FirstCleared) == "table" then for k, v in pairs(tbl.FirstCleared) do if v == true then saveState.FirstCleared[k] = true end end end
 			if type(tbl.Perfect3Star) == "table" then for k, v in pairs(tbl.Perfect3Star) do if v == true then saveState.Perfect3Star[k] = true end end end
+			if type(tbl.StarMilestones) == "table" then for k, v in pairs(tbl.StarMilestones) do if v == true then saveState.StarMilestones[tostring(k)] = true end end end
 			if saveState.Difficulty == "insane" or saveState.Difficulty == "hell" then saveState.Difficulty = "hard" end
-			if type(tbl.SfxVol) == "number" then saveState.SfxVol = math.clamp(tbl.SfxVol, 0.2, 1.0) end
 			if type(tbl.MapStars) == "table" then
 				for k, v in pairs(tbl.MapStars) do if type(v) == "number" then saveState.MapStars[k] = math.clamp(math.floor(v), 0, 3) end end
 			end
 			if type(tbl.Bag) == "table" then
 				for k, v in pairs(tbl.Bag) do if type(v) == "number" and saveState.Bag[k] ~= nil then saveState.Bag[k] = math.max(0, math.floor(v)) end end
+			end
+			if type(tbl.TowerUpgrades) == "table" then
+				for k, v in pairs(tbl.TowerUpgrades) do
+					if type(v) == "number" and saveState.TowerUpgrades[k] ~= nil then saveState.TowerUpgrades[k] = math.clamp(math.floor(v), 0, 100) end
+				end
+			end
+			if type(tbl.SkillUpgrades) == "table" then
+				for k, v in pairs(tbl.SkillUpgrades) do
+					if type(v) == "number" and saveState.SkillUpgrades[k] ~= nil then saveState.SkillUpgrades[k] = math.clamp(math.floor(v), 0, 100) end
+				end
 			end
 			if type(tbl.Upgrades) == "table" then
 				for k, v in pairs(tbl.Upgrades) do
@@ -441,6 +483,46 @@ local function add3DGloss(parent, radius, z, alpha)
 	gr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
 	gr.Parent = gl
 	return gl
+end
+
+function FN.getStageStar(mapId, stageIdx, diffId)
+	local dId = diffId or (saveState and saveState.Difficulty) or "easy"
+	local baseKey = tostring(mapId) .. "_" .. tostring(stageIdx)
+	local dKey = baseKey .. "_" .. tostring(dId)
+	local v = saveState and saveState.StageStars and saveState.StageStars[dKey]
+	if v ~= nil then return tonumber(v) or 0 end
+	if dId == "easy" and saveState and saveState.StageStars then
+		return tonumber(saveState.StageStars[baseKey]) or 0
+	end
+	return 0
+end
+
+function FN.getStepUpgradeCost(t, lv)
+	if lv >= 3 then return 260 + (lv - 2) * 210 end
+	return math.floor((t.Def.UpgradeCost or 100) * lv)
+end
+
+function FN.getMultiUpgradeCost(t, count)
+	local total = 0
+	for k = 0, (count or 1) - 1 do
+		total += FN.getStepUpgradeCost(t, (t.Level or 1) + k)
+	end
+	return total
+end
+
+function FN.setBtnAfford(btn, face, afford)
+	if not (btn and face) then return end
+	pcall(function()
+		local c1 = afford and Color3.fromRGB(54, 206, 92) or Color3.fromRGB(218, 52, 58)
+		local c2 = afford and Color3.fromRGB(22, 138, 54) or Color3.fromRGB(142, 24, 32)
+		btn.BackgroundColor3 = darkenCol(c2, 0.56)
+		local g = face:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, lightenCol(c1, 0.12)), ColorSequenceKeypoint.new(1, c2) })
+		else
+			face.BackgroundColor3 = c1
+		end
+	end)
 end
 
 local function makeArcadeBtn(parent, text, size, pos, c1, c2, radius, opts)
@@ -564,159 +646,312 @@ function GFX.buildTowerSprite(parent, towerDef, size, zBase)
 	root.ZIndex = zBase
 	root.Parent = parent
 
-	-- Bong do 3D mem duoi chan thap
+	-- Bong do 3D mem 2 lop duoi chan thap
 	local shad = Instance.new("Frame")
-	shad.Size = UDim2.fromScale(0.98, 0.72)
-	shad.Position = UDim2.fromScale(0.52, 0.72)
+	shad.Size = UDim2.fromScale(1.04, 0.76)
+	shad.Position = UDim2.fromScale(0.52, 0.74)
 	shad.AnchorPoint = Vector2.new(0.5, 0.5)
-	shad.BackgroundColor3 = Color3.fromRGB(6, 8, 16)
-	shad.BackgroundTransparency = 0.45
+	shad.BackgroundColor3 = Color3.fromRGB(4, 6, 14)
+	shad.BackgroundTransparency = 0.40
 	shad.BorderSizePixel = 0
 	shad.ZIndex = zBase
 	shad.Parent = root
 	addCorner(shad, 99)
 
-	-- Khoi de noi 3D (extruded pedestal) tao chieu sau
-	local bRad = (towerDef.Id == "tesla" or towerDef.Id == "frost") and 12 or 7
+	-- Khoi de noi 3D (extruded pedestal) tao chieu sau ro net
+	local bRad = (towerDef.Id == "tesla" or towerDef.Id == "frost" or towerDef.Id == "buff") and 13 or 8
 	local plinth = Instance.new("Frame")
-	plinth.Size = UDim2.fromScale(0.84, 0.82)
-	plinth.Position = UDim2.fromScale(0.5, 0.56)
+	plinth.Size = UDim2.fromScale(0.88, 0.84)
+	plinth.Position = UDim2.fromScale(0.5, 0.58)
 	plinth.AnchorPoint = Vector2.new(0.5, 0.5)
-	plinth.BackgroundColor3 = darkenCol(towerDef.BaseCol, 0.48)
+	plinth.BackgroundColor3 = darkenCol(towerDef.BaseCol, 0.42)
 	plinth.BorderSizePixel = 0
 	plinth.ZIndex = zBase + 1
 	plinth.Parent = root
 	addCorner(plinth, bRad)
+	addStroke(plinth, THEME.Outline, 1.4)
 
-	-- Mat tren de thap 3D co anh sang noi khoi
+	-- Mat tren de thap 3D co anh sang noi khoi & vien sang ben trong
 	local base = Instance.new("Frame")
-	base.Size = UDim2.fromScale(0.84, 0.80)
-	base.Position = UDim2.fromScale(0.5, 0.46)
+	base.Size = UDim2.fromScale(0.86, 0.80)
+	base.Position = UDim2.fromScale(0.5, 0.45)
 	base.AnchorPoint = Vector2.new(0.5, 0.5)
 	base.BackgroundColor3 = towerDef.BaseCol
 	base.BorderSizePixel = 0
 	base.ZIndex = zBase + 1
 	base.Parent = root
 	addCorner(base, bRad)
-	addStroke(base, THEME.Outline, 1.8)
+	addStroke(base, THEME.Outline, 1.9)
+
+	local innerRim = Instance.new("Frame")
+	innerRim.Size = UDim2.fromScale(0.90, 0.88)
+	innerRim.Position = UDim2.fromScale(0.5, 0.5)
+	innerRim.AnchorPoint = Vector2.new(0.5, 0.5)
+	innerRim.BackgroundTransparency = 1
+	innerRim.ZIndex = zBase + 2
+	innerRim.Parent = base
+	addCorner(innerRim, math.max(4, bRad - 2))
+	addStroke(innerRim, lightenCol(towerDef.BaseCol, 0.36), 1.0)
+
 	local bGloss = Instance.new("Frame")
-	bGloss.Size = UDim2.fromScale(0.76, 0.30)
-	bGloss.Position = UDim2.fromScale(0.5, 0.18)
+	bGloss.Size = UDim2.fromScale(0.76, 0.28)
+	bGloss.Position = UDim2.fromScale(0.5, 0.17)
 	bGloss.AnchorPoint = Vector2.new(0.5, 0.5)
 	bGloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	bGloss.BackgroundTransparency = 0.78
+	bGloss.BackgroundTransparency = 0.74
 	bGloss.BorderSizePixel = 0
 	bGloss.ZIndex = zBase + 2
 	bGloss.Parent = base
 	addCorner(bGloss, 99)
 
-	-- Chi tiet trang tri rieng cho tung loai thap
+	-- Chi tiet kien truc rieng cho tung loai trong 10 thap
 	if towerDef.Id == "archer" then
-		-- Mai rom vang + go
-		addGradient(base, Color3.fromRGB(168, 122, 62), Color3.fromRGB(108, 74, 38), 90)
+		-- Thap canh go-da + mai vang + 4 goc go gia co
+		addGradient(base, Color3.fromRGB(178, 130, 68), Color3.fromRGB(102, 68, 32), 90)
 		local roof = Instance.new("Frame")
-		roof.Size = UDim2.fromScale(0.76, 0.76)
+		roof.Size = UDim2.fromScale(0.74, 0.74)
 		roof.Position = UDim2.fromScale(0.5, 0.5)
 		roof.AnchorPoint = Vector2.new(0.5, 0.5)
-		roof.BackgroundColor3 = Color3.fromRGB(214, 178, 64)
+		roof.BackgroundColor3 = Color3.fromRGB(224, 188, 68)
 		roof.BorderSizePixel = 0
 		roof.ZIndex = zBase + 2
 		roof.Parent = base
 		addCorner(roof, 8)
-		addStroke(roof, THEME.Outline, 1.5)
+		addStroke(roof, THEME.Outline, 1.4)
+		addGradient(roof, Color3.fromRGB(242, 208, 92), Color3.fromRGB(168, 124, 34), 135)
+		for _, p in ipairs({{0.14,0.14},{0.86,0.14},{0.14,0.86},{0.86,0.86}}) do
+			local post = Instance.new("Frame")
+			post.Size = UDim2.fromScale(0.18, 0.18)
+			post.Position = UDim2.fromScale(p[1], p[2])
+			post.AnchorPoint = Vector2.new(0.5, 0.5)
+			post.BackgroundColor3 = Color3.fromRGB(132, 84, 38)
+			post.BorderSizePixel = 0
+			post.ZIndex = zBase + 3
+			post.Parent = base
+			addCorner(post, 3)
+			addStroke(post, THEME.Outline, 1.0)
+		end
 	elseif towerDef.Id == "cannon" then
-		-- Be thep xam + 4 goc cam noi bat
-		addGradient(base, Color3.fromRGB(82, 88, 108), Color3.fromRGB(46, 50, 66), 90)
-		for _, pos in ipairs({{0.12,0.12},{0.88,0.12},{0.12,0.88},{0.88,0.88}}) do
+		-- Phao dai thep duc + 4 dinh tan dong cam + vong xoay gia co
+		addGradient(base, Color3.fromRGB(92, 98, 120), Color3.fromRGB(42, 46, 62), 90)
+		local ring = Instance.new("Frame")
+		ring.Size = UDim2.fromScale(0.74, 0.74)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.BackgroundColor3 = Color3.fromRGB(56, 62, 78)
+		ring.BorderSizePixel = 0
+		ring.ZIndex = zBase + 2
+		ring.Parent = base
+		addCorner(ring, 99)
+		addStroke(ring, Color3.fromRGB(232, 132, 48), 1.4)
+		for _, pos in ipairs({{0.13,0.13},{0.87,0.13},{0.13,0.87},{0.87,0.87}}) do
 			local bolt = Instance.new("Frame")
 			bolt.Size = UDim2.fromScale(0.22, 0.22)
 			bolt.Position = UDim2.fromScale(pos[1], pos[2])
 			bolt.AnchorPoint = Vector2.new(0.5, 0.5)
-			bolt.BackgroundColor3 = Color3.fromRGB(224, 112, 38)
+			bolt.BackgroundColor3 = Color3.fromRGB(232, 126, 42)
 			bolt.BorderSizePixel = 0
-			bolt.ZIndex = zBase + 2
+			bolt.ZIndex = zBase + 3
 			bolt.Parent = base
-			addCorner(bolt, 3)
+			addCorner(bolt, 99)
 			addStroke(bolt, THEME.Outline, 1.1)
 		end
 	elseif towerDef.Id == "frost" then
-		-- 3 khoi tinh the bang xanh lam xep tang
-		addGradient(base, Color3.fromRGB(92, 206, 228), Color3.fromRGB(34, 126, 198), 90)
-		for _, ang in ipairs({-32, 32}) do
+		-- Be tinh the bang 3 khoi pha le phat sang xanh ngoc
+		addGradient(base, Color3.fromRGB(108, 224, 246), Color3.fromRGB(32, 118, 198), 90)
+		for _, sh in ipairs({{-34, 0.20, 0.44, 0.30, 0.62}, {34, 0.80, 0.44, 0.30, 0.62}, {0, 0.50, 0.14, 0.28, 0.46}}) do
 			local shard = Instance.new("Frame")
-			shard.Size = UDim2.fromScale(0.32, 0.62)
-			shard.Position = UDim2.fromScale(ang < 0 and 0.24 or 0.76, 0.42)
+			shard.Size = UDim2.fromScale(sh[4], sh[5])
+			shard.Position = UDim2.fromScale(sh[2], sh[3])
 			shard.AnchorPoint = Vector2.new(0.5, 0.5)
-			shard.Rotation = ang
-			shard.BackgroundColor3 = Color3.fromRGB(168, 226, 236)
+			shard.Rotation = sh[1]
+			shard.BackgroundColor3 = Color3.fromRGB(186, 240, 255)
 			shard.BorderSizePixel = 0
 			shard.ZIndex = zBase + 2
 			shard.Parent = base
 			addCorner(shard, 4)
-			addStroke(shard, THEME.Outline, 1.3)
+			addStroke(shard, Color3.fromRGB(48, 146, 214), 1.3)
+			addGradient(shard, Color3.fromRGB(232, 252, 255), Color3.fromRGB(82, 196, 238), 135)
 		end
 	elseif towerDef.Id == "tesla" then
-		-- De tim cong nghe + 2 tru cuon day dong 2 ben
-		addGradient(base, Color3.fromRGB(154, 72, 218), Color3.fromRGB(84, 34, 154), 90)
-		for _, ox in ipairs({0.18, 0.82}) do
+		-- Be cao the tim + 2 cuon day dong co vong dien xanh
+		addGradient(base, Color3.fromRGB(162, 78, 228), Color3.fromRGB(78, 28, 148), 90)
+		for _, ox in ipairs({0.16, 0.84}) do
 			local coil = Instance.new("Frame")
-			coil.Size = UDim2.fromScale(0.24, 0.54)
-			coil.Position = UDim2.fromScale(ox, 0.5)
+			coil.Size = UDim2.fromScale(0.24, 0.60)
+			coil.Position = UDim2.fromScale(ox, 0.48)
 			coil.AnchorPoint = Vector2.new(0.5, 0.5)
-			coil.BackgroundColor3 = Color3.fromRGB(208, 128, 52)
+			coil.BackgroundColor3 = Color3.fromRGB(218, 138, 56)
 			coil.BorderSizePixel = 0
 			coil.ZIndex = zBase + 2
 			coil.Parent = base
-			addCorner(coil, 4)
+			addCorner(coil, 5)
 			addStroke(coil, THEME.Outline, 1.3)
+			local arc = Instance.new("Frame")
+			arc.Size = UDim2.fromScale(1.15, 0.24)
+			arc.Position = UDim2.fromScale(0.5, 0.28)
+			arc.AnchorPoint = Vector2.new(0.5, 0.5)
+			arc.BackgroundColor3 = Color3.fromRGB(116, 238, 255)
+			arc.BorderSizePixel = 0
+			arc.ZIndex = zBase + 3
+			arc.Parent = coil
+			addCorner(arc, 99)
 		end
 	elseif towerDef.Id == "poison" then
-		addGradient(base, Color3.fromRGB(64, 196, 86), Color3.fromRGB(28, 108, 46), 90)
-		for _, pos in ipairs({{0.26,0.28},{0.74,0.28},{0.5,0.76}}) do
+		-- Vac doc gia kim + ho axit soi + 3 bong bong doc phat sang
+		addGradient(base, Color3.fromRGB(52, 168, 76), Color3.fromRGB(22, 82, 38), 90)
+		local vat = Instance.new("Frame")
+		vat.Size = UDim2.fromScale(0.76, 0.76)
+		vat.Position = UDim2.fromScale(0.5, 0.5)
+		vat.AnchorPoint = Vector2.new(0.5, 0.5)
+		vat.BackgroundColor3 = Color3.fromRGB(108, 228, 66)
+		vat.BorderSizePixel = 0
+		vat.ZIndex = zBase + 2
+		vat.Parent = base
+		addCorner(vat, 99)
+		addStroke(vat, Color3.fromRGB(28, 62, 36), 1.6)
+		addGradient(vat, Color3.fromRGB(156, 248, 86), Color3.fromRGB(52, 174, 56), 135)
+		for _, pos in ipairs({{0.26,0.28,0.24},{0.74,0.30,0.20},{0.50,0.74,0.22}}) do
 			local bub = Instance.new("Frame")
-			bub.Size = UDim2.fromScale(0.24, 0.24)
+			bub.Size = UDim2.fromScale(pos[3], pos[3])
 			bub.Position = UDim2.fromScale(pos[1], pos[2])
 			bub.AnchorPoint = Vector2.new(0.5, 0.5)
-			bub.BackgroundColor3 = Color3.fromRGB(134, 232, 76)
+			bub.BackgroundColor3 = Color3.fromRGB(192, 255, 118)
 			bub.BorderSizePixel = 0
-			bub.ZIndex = zBase + 2
+			bub.ZIndex = zBase + 3
 			bub.Parent = base
 			addCorner(bub, 99)
-			addStroke(bub, THEME.Outline, 1.1)
+			addStroke(bub, Color3.fromRGB(38, 118, 42), 1.0)
 		end
 	elseif towerDef.Id == "buff" then
-		addGradient(base, Color3.fromRGB(224, 182, 48), Color3.fromRGB(154, 102, 22), 90)
+		-- Dai te vang hoang kim + 2 vong hao quang toa sang
+		addGradient(base, Color3.fromRGB(238, 196, 58), Color3.fromRGB(148, 96, 18), 90)
 		local halo = Instance.new("Frame")
-		halo.Size = UDim2.fromScale(0.92, 0.92)
+		halo.Size = UDim2.fromScale(0.96, 0.96)
 		halo.Position = UDim2.fromScale(0.5, 0.5)
 		halo.AnchorPoint = Vector2.new(0.5, 0.5)
 		halo.BackgroundTransparency = 1
 		halo.ZIndex = zBase + 2
 		halo.Parent = base
 		addCorner(halo, 99)
-		addStroke(halo, Color3.fromRGB(236, 218, 108), 1.8)
+		addStroke(halo, Color3.fromRGB(255, 236, 128), 2.0)
+		local star = Instance.new("Frame")
+		star.Size = UDim2.fromScale(0.56, 0.56)
+		star.Position = UDim2.fromScale(0.5, 0.5)
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.Rotation = 45
+		star.BackgroundColor3 = Color3.fromRGB(255, 224, 96)
+		star.BorderSizePixel = 0
+		star.ZIndex = zBase + 2
+		star.Parent = base
+		addCorner(star, 4)
+		addStroke(star, Color3.fromRGB(178, 116, 22), 1.3)
 	elseif towerDef.Id == "laser" then
-		-- Thap thanh hong tim vien vang + doi canh thien than 2 ben
-		addGradient(base, Color3.fromRGB(214, 74, 152), Color3.fromRGB(136, 36, 108), 90)
+		-- Thanh dien Laze Than: 2 lop canh thien than vien vang + hao quang sao
+		addGradient(base, Color3.fromRGB(228, 78, 162), Color3.fromRGB(124, 28, 102), 90)
 		for _, side in ipairs({-1, 1}) do
 			local wing = Instance.new("Frame")
-			wing.Size = UDim2.fromScale(0.34, 0.66)
-			wing.Position = UDim2.fromScale(side < 0 and 0.04 or 0.96, 0.42)
+			wing.Size = UDim2.fromScale(0.38, 0.72)
+			wing.Position = UDim2.fromScale(side < 0 and 0.02 or 0.98, 0.42)
 			wing.AnchorPoint = Vector2.new(0.5, 0.5)
-			wing.Rotation = side * 22
-			wing.BackgroundColor3 = Color3.fromRGB(224, 118, 186)
+			wing.Rotation = side * 24
+			wing.BackgroundColor3 = Color3.fromRGB(242, 134, 206)
 			wing.BorderSizePixel = 0
 			wing.ZIndex = zBase + 2
 			wing.Parent = base
-			addCorner(wing, 6)
-			addStroke(wing, Color3.fromRGB(224, 184, 54), 1.5)
+			addCorner(wing, 7)
+			addStroke(wing, Color3.fromRGB(246, 206, 72), 1.7)
+			addGradient(wing, Color3.fromRGB(255, 192, 236), Color3.fromRGB(196, 68, 152), 90)
 		end
+		local halo = Instance.new("Frame")
+		halo.Size = UDim2.fromScale(0.84, 0.84)
+		halo.Position = UDim2.fromScale(0.5, 0.5)
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		halo.BackgroundTransparency = 1
+		halo.ZIndex = zBase + 2
+		halo.Parent = base
+		addCorner(halo, 99)
+		addStroke(halo, Color3.fromRGB(255, 224, 108), 1.5)
+	elseif towerDef.Id == "sniper" then
+		-- Boong-ke chien thuat thep toi + kinh ngam do laser + gia do thep
+		addGradient(base, Color3.fromRGB(84, 104, 132), Color3.fromRGB(30, 38, 54), 90)
+		local plate = Instance.new("Frame")
+		plate.Size = UDim2.fromScale(0.72, 0.72)
+		plate.Position = UDim2.fromScale(0.5, 0.5)
+		plate.AnchorPoint = Vector2.new(0.5, 0.5)
+		plate.Rotation = 45
+		plate.BackgroundColor3 = Color3.fromRGB(48, 58, 76)
+		plate.BorderSizePixel = 0
+		plate.ZIndex = zBase + 2
+		plate.Parent = base
+		addCorner(plate, 5)
+		addStroke(plate, Color3.fromRGB(142, 168, 198), 1.2)
+		local scope = Instance.new("Frame")
+		scope.Size = UDim2.fromScale(0.32, 0.32)
+		scope.Position = UDim2.fromScale(0.22, 0.22)
+		scope.AnchorPoint = Vector2.new(0.5, 0.5)
+		scope.BackgroundColor3 = Color3.fromRGB(248, 58, 58)
+		scope.BorderSizePixel = 0
+		scope.ZIndex = zBase + 3
+		scope.Parent = base
+		addCorner(scope, 99)
+		addStroke(scope, Color3.fromRGB(252, 228, 118), 1.5)
+	elseif towerDef.Id == "barracks" then
+		-- Thanh trai Bo Binh: tuong da xanh hoang gia + khien vang & co hieu do
+		addGradient(base, Color3.fromRGB(92, 148, 226), Color3.fromRGB(34, 62, 128), 90)
+		for _, m in ipairs({0.20, 0.50, 0.80}) do
+			local merlon = Instance.new("Frame")
+			merlon.Size = UDim2.fromScale(0.20, 0.16)
+			merlon.Position = UDim2.fromScale(m, 0.08)
+			merlon.AnchorPoint = Vector2.new(0.5, 0.5)
+			merlon.BackgroundColor3 = Color3.fromRGB(132, 178, 242)
+			merlon.BorderSizePixel = 0
+			merlon.ZIndex = zBase + 2
+			merlon.Parent = base
+			addCorner(merlon, 2)
+			addStroke(merlon, THEME.Outline, 1.0)
+		end
+		local crest = Instance.new("Frame")
+		crest.Size = UDim2.fromScale(0.46, 0.54)
+		crest.Position = UDim2.fromScale(0.5, 0.54)
+		crest.AnchorPoint = Vector2.new(0.5, 0.5)
+		crest.BackgroundColor3 = Color3.fromRGB(242, 198, 58)
+		crest.BorderSizePixel = 0
+		crest.ZIndex = zBase + 3
+		crest.Parent = base
+		addCorner(crest, 6)
+		addStroke(crest, THEME.Outline, 1.4)
+		addGradient(crest, Color3.fromRGB(255, 224, 102), Color3.fromRGB(196, 134, 24), 90)
+	elseif towerDef.Id == "flame" then
+		-- Thap Lua: lo ren hac dien thach + vien dung nham ruc + loi kim cuong lua
+		addGradient(base, Color3.fromRGB(68, 34, 38), Color3.fromRGB(24, 12, 16), 90)
+		local lavaRim = Instance.new("Frame")
+		lavaRim.Size = UDim2.fromScale(0.84, 0.84)
+		lavaRim.Position = UDim2.fromScale(0.5, 0.5)
+		lavaRim.AnchorPoint = Vector2.new(0.5, 0.5)
+		lavaRim.BackgroundColor3 = Color3.fromRGB(198, 46, 22)
+		lavaRim.BorderSizePixel = 0
+		lavaRim.ZIndex = zBase + 2
+		lavaRim.Parent = base
+		addCorner(lavaRim, 9)
+		addStroke(lavaRim, Color3.fromRGB(255, 182, 52), 1.8)
+		addGradient(lavaRim, Color3.fromRGB(248, 106, 32), Color3.fromRGB(136, 22, 18), 135)
+		local gem = Instance.new("Frame")
+		gem.Size = UDim2.fromScale(0.38, 0.38)
+		gem.Position = UDim2.fromScale(0.5, 0.5)
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Rotation = 45
+		gem.BackgroundColor3 = Color3.fromRGB(255, 232, 108)
+		gem.BorderSizePixel = 0
+		gem.ZIndex = zBase + 3
+		gem.Parent = lavaRim
+		addCorner(gem, 3)
 	end
 
-	-- Khop xoay nong sung (Turret pivot)
+	-- Khop xoay nong sung 3D (Turret pivot) co gradient noi khoi
 	local turret = Instance.new("Frame")
 	turret.Size = UDim2.fromScale(0.56, 0.56)
-	turret.Position = UDim2.fromScale(0.5, 0.5)
+	turret.Position = UDim2.fromScale(0.5, 0.48)
 	turret.AnchorPoint = Vector2.new(0.5, 0.5)
 	turret.BackgroundColor3 = towerDef.TopCol
 	turret.BorderSizePixel = 0
@@ -724,20 +959,30 @@ function GFX.buildTowerSprite(parent, towerDef, size, zBase)
 	turret.Parent = root
 	addCorner(turret, 99)
 	addStroke(turret, THEME.Outline, 1.8)
+	addGradient(turret, lightenCol(towerDef.TopCol, 0.24), darkenCol(towerDef.TopCol, 0.70), 90)
 
-	-- Nong sung / vu khi chi ve ben phai (0 do)
+	-- Nong sung / vu khi chi ve ben phai (0 do) voi dau nong chi tiet
 	local barrel = Instance.new("Frame")
 	if towerDef.Id == "cannon" then
-		barrel.Size = UDim2.fromScale(0.92, 0.54)
-		barrel.BackgroundColor3 = Color3.fromRGB(48, 52, 66)
+		barrel.Size = UDim2.fromScale(0.96, 0.56)
+		barrel.BackgroundColor3 = Color3.fromRGB(52, 56, 72)
 	elseif towerDef.Id == "archer" then
-		barrel.Size = UDim2.fromScale(0.84, 0.24)
-		barrel.BackgroundColor3 = Color3.fromRGB(214, 182, 68)
+		barrel.Size = UDim2.fromScale(0.88, 0.22)
+		barrel.BackgroundColor3 = Color3.fromRGB(232, 198, 78)
 	elseif towerDef.Id == "laser" then
-		barrel.Size = UDim2.fromScale(0.95, 0.30)
-		barrel.BackgroundColor3 = Color3.fromRGB(228, 102, 188)
+		barrel.Size = UDim2.fromScale(1.02, 0.30)
+		barrel.BackgroundColor3 = Color3.fromRGB(242, 114, 198)
+	elseif towerDef.Id == "sniper" then
+		barrel.Size = UDim2.fromScale(1.24, 0.22)
+		barrel.BackgroundColor3 = Color3.fromRGB(48, 58, 74)
+	elseif towerDef.Id == "flame" then
+		barrel.Size = UDim2.fromScale(0.94, 0.46)
+		barrel.BackgroundColor3 = Color3.fromRGB(246, 134, 34)
+	elseif towerDef.Id == "barracks" then
+		barrel.Size = UDim2.fromScale(0.62, 0.24)
+		barrel.BackgroundColor3 = Color3.fromRGB(238, 244, 252)
 	else
-		barrel.Size = UDim2.fromScale(0.78, 0.32)
+		barrel.Size = UDim2.fromScale(0.82, 0.32)
 		barrel.BackgroundColor3 = towerDef.Accent
 	end
 	barrel.Position = UDim2.fromScale(0.55, 0.5)
@@ -747,32 +992,87 @@ function GFX.buildTowerSprite(parent, towerDef, size, zBase)
 	barrel.Parent = turret
 	addCorner(barrel, 4)
 	addStroke(barrel, THEME.Outline, 1.5)
+	addGradient(barrel, lightenCol(barrel.BackgroundColor3, 0.20), darkenCol(barrel.BackgroundColor3, 0.68), 90)
 
-	-- Vong canh cung cho thap Cung Thu hoac vien cam cho Dai Bac
+	-- Chi tiet dau nong rieng cho tung thap
 	if towerDef.Id == "archer" then
 		local bow = Instance.new("Frame")
-		bow.Size = UDim2.fromScale(0.28, 1.15)
+		bow.Size = UDim2.fromScale(0.28, 1.20)
 		bow.Position = UDim2.fromScale(0.68, 0.5)
 		bow.AnchorPoint = Vector2.new(0.5, 0.5)
-		bow.BackgroundColor3 = Color3.fromRGB(154, 96, 44)
+		bow.BackgroundColor3 = Color3.fromRGB(164, 102, 46)
 		bow.BorderSizePixel = 0
 		bow.ZIndex = zBase + 4
 		bow.Parent = turret
 		addCorner(bow, 6)
 		addStroke(bow, THEME.Outline, 1.2)
+		local tip = Instance.new("Frame")
+		tip.Size = UDim2.fromScale(0.24, 1.45)
+		tip.Position = UDim2.fromScale(0.96, 0.5)
+		tip.AnchorPoint = Vector2.new(0.5, 0.5)
+		tip.Rotation = 45
+		tip.BackgroundColor3 = Color3.fromRGB(245, 248, 255)
+		tip.BorderSizePixel = 0
+		tip.ZIndex = zBase + 4
+		tip.Parent = barrel
+		addCorner(tip, 2)
 	elseif towerDef.Id == "cannon" then
 		local band = Instance.new("Frame")
-		band.Size = UDim2.fromScale(0.24, 1.04)
-		band.Position = UDim2.fromScale(0.55, 0.5)
+		band.Size = UDim2.fromScale(0.24, 1.08)
+		band.Position = UDim2.fromScale(0.52, 0.5)
 		band.AnchorPoint = Vector2.new(0.5, 0.5)
-		band.BackgroundColor3 = Color3.fromRGB(224, 118, 38)
+		band.BackgroundColor3 = Color3.fromRGB(238, 128, 42)
 		band.BorderSizePixel = 0
 		band.ZIndex = zBase + 4
 		band.Parent = barrel
 		addCorner(band, 2)
+		local muzzle = Instance.new("Frame")
+		muzzle.Size = UDim2.fromScale(0.22, 1.18)
+		muzzle.Position = UDim2.fromScale(0.96, 0.5)
+		muzzle.AnchorPoint = Vector2.new(0.5, 0.5)
+		muzzle.BackgroundColor3 = Color3.fromRGB(34, 38, 50)
+		muzzle.BorderSizePixel = 0
+		muzzle.ZIndex = zBase + 4
+		muzzle.Parent = barrel
+		addCorner(muzzle, 3)
+		addStroke(muzzle, THEME.Outline, 1.2)
+	elseif towerDef.Id == "sniper" then
+		local brake = Instance.new("Frame")
+		brake.Size = UDim2.fromScale(0.20, 1.55)
+		brake.Position = UDim2.fromScale(0.98, 0.5)
+		brake.AnchorPoint = Vector2.new(0.5, 0.5)
+		brake.BackgroundColor3 = Color3.fromRGB(232, 68, 62)
+		brake.BorderSizePixel = 0
+		brake.ZIndex = zBase + 4
+		brake.Parent = barrel
+		addCorner(brake, 2)
+		addStroke(brake, THEME.Outline, 1.1)
+	elseif towerDef.Id == "laser" then
+		local prism = Instance.new("Frame")
+		prism.Size = UDim2.fromScale(0.28, 1.35)
+		prism.Position = UDim2.fromScale(0.94, 0.5)
+		prism.AnchorPoint = Vector2.new(0.5, 0.5)
+		prism.Rotation = 45
+		prism.BackgroundColor3 = Color3.fromRGB(255, 232, 122)
+		prism.BorderSizePixel = 0
+		prism.ZIndex = zBase + 4
+		prism.Parent = barrel
+		addCorner(prism, 3)
+		addStroke(prism, Color3.fromRGB(224, 72, 152), 1.3)
+	elseif towerDef.Id == "flame" then
+		local nozzle = Instance.new("Frame")
+		nozzle.Size = UDim2.fromScale(0.26, 1.22)
+		nozzle.Position = UDim2.fromScale(0.94, 0.5)
+		nozzle.AnchorPoint = Vector2.new(0.5, 0.5)
+		nozzle.BackgroundColor3 = Color3.fromRGB(255, 214, 78)
+		nozzle.BorderSizePixel = 0
+		nozzle.ZIndex = zBase + 4
+		nozzle.Parent = barrel
+		addCorner(nozzle, 3)
+		addStroke(nozzle, Color3.fromRGB(186, 42, 22), 1.3)
 	end
 
-	-- Loi phat sang o dinh thap
+	-- Loi nang luong phat sang + diem sang trang o dinh thap
 	local core = Instance.new("Frame")
 	core.Size = UDim2.fromScale(0.46, 0.46)
 	core.Position = UDim2.fromScale(0.5, 0.5)
@@ -783,6 +1083,18 @@ function GFX.buildTowerSprite(parent, towerDef, size, zBase)
 	core.Parent = turret
 	addCorner(core, 99)
 	addStroke(core, THEME.Outline, 1.2)
+	addGradient(core, lightenCol(towerDef.Accent, 0.35), darkenCol(towerDef.Accent, 0.72), 135)
+
+	local glint = Instance.new("Frame")
+	glint.Size = UDim2.fromScale(0.40, 0.40)
+	glint.Position = UDim2.fromScale(0.36, 0.34)
+	glint.AnchorPoint = Vector2.new(0.5, 0.5)
+	glint.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	glint.BackgroundTransparency = 0.25
+	glint.BorderSizePixel = 0
+	glint.ZIndex = zBase + 6
+	glint.Parent = core
+	addCorner(glint, 99)
 
 	return root, turret, barrel, base
 end
@@ -842,7 +1154,30 @@ function GFX.buildEnemySprite(parent, def, kind, zBase)
 	local wingL, wingR = nil, nil
 
 	-- Chi tiet dac trung cho 6 loai quai (Monster Character Breakdown)
-	if kind == "slime" then
+	if kind == "shielder" then
+		local sh = Instance.new("Frame")
+		sh.Size = UDim2.fromScale(0.46, 0.72)
+		sh.Position = UDim2.fromScale(0.96, 0.52)
+		sh.AnchorPoint = Vector2.new(0.5, 0.5)
+		sh.BackgroundColor3 = Color3.fromRGB(108, 204, 255)
+		sh.BorderSizePixel = 0
+		sh.ZIndex = zBase + 5
+		sh.Parent = body
+		addCorner(sh, 5)
+		addStroke(sh, Color3.fromRGB(235, 248, 255), 1.6)
+	elseif kind == "healer" then
+		for _, dims in ipairs({{0.52, 0.18}, {0.18, 0.52}}) do
+			local cr = Instance.new("Frame")
+			cr.Size = UDim2.fromScale(dims[1], dims[2])
+			cr.Position = UDim2.fromScale(0.5, 0.5)
+			cr.AnchorPoint = Vector2.new(0.5, 0.5)
+			cr.BackgroundColor3 = Color3.fromRGB(232, 255, 224)
+			cr.BorderSizePixel = 0
+			cr.ZIndex = zBase + 5
+			cr.Parent = body
+			addCorner(cr, 2)
+		end
+	elseif kind == "slime" then
 		-- Dom sang thach bong + mieng cuoi
 		local gloss = Instance.new("Frame")
 		gloss.Size = UDim2.fromScale(0.32, 0.22)
@@ -1086,6 +1421,33 @@ function GFX.buildEnemySprite(parent, def, kind, zBase)
 	hpFill.ZIndex = zBase + 7
 	hpFill.Parent = hpBg
 	addCorner(hpFill, 3)
+
+	-- 3 cham trang thai nho tren thanh mau (Chay / Doc / Bang)
+	local stRow = Instance.new("Frame")
+	stRow.Name = "StatusRow"
+	stRow.Size = UDim2.fromOffset(22, 6)
+	stRow.Position = UDim2.new(0.5, 0, 0, -17)
+	stRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	stRow.BackgroundTransparency = 1
+	stRow.ZIndex = zBase + 8
+	stRow.Parent = holder
+	local function makeDot(nm, xOff, col)
+		local d = Instance.new("Frame")
+		d.Name = nm
+		d.Size = UDim2.fromOffset(6, 6)
+		d.Position = UDim2.fromOffset(xOff, 0)
+		d.BackgroundColor3 = col
+		d.BorderSizePixel = 0
+		d.Visible = false
+		d.ZIndex = zBase + 8
+		d.Parent = stRow
+		addCorner(d, 99)
+		addStroke(d, THEME.Outline, 0.9)
+		return d
+	end
+	makeDot("BurnDot", 0, Color3.fromRGB(255, 132, 34))
+	makeDot("PoisonDot", 8, Color3.fromRGB(118, 242, 76))
+	makeDot("SlowDot", 16, Color3.fromRGB(108, 226, 255))
 
 	return holder, body, hpFill, frostCoat, wingL, wingR, bodyStroke
 end
@@ -1391,12 +1753,18 @@ local MAP_IMG_B64 = {
 	sk_void = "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",
 	sk_heal = "iVBORw0KGgoAAAANSUhEUgAAAEQAAABECAMAAAAPzWOAAAADAFBMVEUsuAUWpwHz+Y4OlwEAAAA0xQYGeAUGhwH3+a8HRgoHZwZQ1gkFNwJLyQbs+XBs2Ahv5Q35+s0MWA3O9xMkqwMaswGO5wnp+U4AKgCx9RLm+TLV+FIodiUxliPQ+Cw41hEZVCJQ5BQcZyOx8zEkdh2p6g4tiCVIuAOQ22ST8g0bWCEtkx5pzAeW5yqJ2gmy51MoaBzj9xkcVx4oihxO2CmI2lqr7DDW9WcnaSU42CENRg0CGAIDJgIAOwAYTSEhXCN11CWO4mf7++EBJQUGNwQLNQ0AfwA4uihvyi2P5VPP7RMABgAACgAAFQMEKwUAVQAhWSdN5yZv4yxv9BSa8i/F7VbO72QONBARRA8SQRUjXRY0zCJ0x1Bx5EiT+HK662QBGAIAJwACJAYaUhgAf380qSM84h0+5yZMmTFOyyp/AH908iOw/43I+o/G/7AAHwABKAAAJCQRPRIXQxQTQSAQUhAVUBsAVVUfcB8ddiszMzMgWhYjYiNVVVVAfihdoUdVszVEskNc0k5M9C1/AAB/f39mvg5nwmF711Jz8kaD3CCf6YOe/ZOg2B2k6IG//UTa7zUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADo312dAAAAwHRSTlP/////Af/+///9/v/9///////9///////9/////v7///3//v/+//7///9y///////+/3P/////////d0h3BPhz////U3eqAv////8qRjeLA/f///////+TtNH///////9sBi/WAv//////Av/////+yAfamM2YrgNo/gVmZQP///////8CAv//////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABf7a27AAAJEElEQVR42o2Yh38aRxbHZ1kGWGZnZ7zsLuyCQAiBjAXYinSSLMuKa+Le7dg+l1zKJbmU673kem9/8v3ezFIkJ5e8jxB1v7zye29mYEVrb7xXLF7c8w4Olq0dHHhk4fIrhpcOvJ/s7eOis/nFLGcA8WR5JQy9r2EhbGU3fOs6XTaHfL9480d3lj2/0fA936ebubP/ZnfmgXno43PVXe/iYU/eWV7xGv7u58/+evX48fOw40ftG3O7euW3H54CbCW8XHxvDrm1HPr+b45/+uL5Fn8Txg5bdOQ5k/eeXxl4frj7eOrJ2eI+IgmfffLiI7dUDcPqlxilIrQPqiVn62/PQj9sXS7+wnpyxvMaq+c/+T0Qi4zSITuKLEX3nlcbYetW8VuAfKcIxtN///PNsvnooSvLZAugKcz8d7e2QAnPwJOzxbeWG/7xz35XPvzNFrBoR94vVd3OlteoPin+mhXfOfC+++Fnf5ldtQhwp5a/k5PK5pVSyRXvNzy4woqXlxveP86XS2UnchzHflzKGcMhyzkucy0jklLQY0YB/RCQg7Cx9OJ9YOXVq/cUNxgpXYNwory6xCmX2bnIoKO/9/opPlJyT0eN8M5N9vYdz9vaQs7cjz6t7PwnEc4sDsfJEdxwpu7Ica8ZbKuIAuKnPW93n13a9at3GSBlebJSafY1yyOxhDVjC96U3bVes1DoaYfyE39Q8lf22N6Kv/kHhwKV452ddiJEHgkJ8+rJqSm4YyiAq3HQTO9zgrh3N/3qz9iJZX/pA5cgXEySdKiFYyKh7z557MKFC8fIKk2ZU/COVtv4LmbK1Vn3q++yEyv+Uoeeug4XWun7HSqHDeXhAmQNkIjq5wgtBBcdx9S7A088ggy+SSkhSqfT6Xa5ZUgJyNSsJ4wg/H63w5ngrlEO32wQZLlhICQwioELEaGwXAohmzPIsR0lpaXQt0z1h3AM5LUQkLJVqZEWk9T6XCg1mkIqBAGUIyLGo7xMFrI+hZwul6Z1taFwKFIptTOFVCqBEkpIaSqdS9iQLIQSe9o1fliNThkTfQgyAdRQ4njKmEJCCzGeRJFlUDpwRZJMghkDEJ0YCreqc9cUNFx2qcQLkLUH9yKSGDJLkGQGqVhIMjQUk11AdE/mkNIc4m71HjBiIJY1ORpNJpN+QDmtWMi/JhM1kmiByHaAVJE796RKOSGVSElZ5XL88uXLRzs7+KvkbsAKjx49fGga4BwEEE3HgzvPScc0loP34IgqHFuwKaQyD+zPbjSrj9tZalhPNjuUE9NzXLJzBfPpI4yZR5Vg5Fr528QOCPJ6FTpxy3nnAnKlUPlCK+RWHzlW/zQGXZL90ynETiFK2pdACjOIivLx4thwSqfY62jAjpuPUxpi574SguRFaA6jlxlkSVhETPUlSKFQMbdXEUFgw3EiqQQNmG8jsadMdbZo2HCojMOTK0FhwRZ9IEZQaBIkZkxpzeIFCDxxYt7V3IRzCHLIAgNRBiLlZAhhUTi7MwhTiSSZIJz/bwSJHSw9Kk2YI5Z8QF4jsSGlYqjN2uDIpnX7ix0Jgja+i1K6ptL+yLkLSMtAhBOLJMXoRPPApfF4vN3b7vW2m/N8BHje24b1dOTAEYxJldYUEwaCcNYFJnhaSzSnIps5vyblSKnmYhDCziSGVjfrgaRLeBc5adkSOzyp1YbCiNmueVIqOVrwpDkCxI41I3oXQ79WS8QCJBb9DFijZTOtzXRUgASzwgoSxlTwMRIwrLWHM0hjvct1LWsnPDbBmjGLASkEQawVmtIMtTj3JI65TrMs6XQHDZPYxqZANFmW8pg+xIwzJD3ZmzKCoCkh5th4oTAYsSYM6Xs73U0SGyCDHCJjCFFoSX2BiPghCK2ACAJSl8lkLTKOtHVHDCzEX+oSpI6CYSRpobSKTCuyBUibMSOxscKCniZQWjvbSDXvrlMDGghTaRbU+5KLYcKkXst3N2NzfR0W9KB0Ku0IJQREJe16vdYXsU3sCeMJH7bxbQlqn2IBnI6WMTypN8ksJN9+qXY/uVYPspricwiqw1UbTd5OUHtaT/JKj8kNA2n2mENJJ0yUtGu1elCvJUh1F4o14QAiRNIsBKD06S1UMEYzxnJsrPdg/EAZrpkZMt0AI8hSxeHJuj/LCXYmKb1Rq22kCgt3h5MWkJn5zi8m/eAmk9pGBrfRJug1Suyq9QRVTxIEFGQbG5mhYPvg2PWF1BGTa0ZCTBhGUEdpqE9IbKfYr6gBY5a0+/12HRFlWbMHPznLt1w0YozKYrwYg9HO6vDjWi1NNKC2xI+x8RMsFj1kC5QKVbSHHQ21GyP1cW53E6zTgYw1osawrqH5SLhOd5Ny8gNsQQVHK7SzNlEKRGkntDFCZni+iaWBiM0YYskMo59Q/jFUuiWzoLf8UHTwEdXL6u3/glJHYmq1/gRdS2HZkKiXBGQKP4I2xJbPhQ4gqyG71PI81qXxPUJS0K8VotSAqaXYTAhjWusEKu0TomkQJquu0+VVb+Cx/Vbou12BtEHv2G/TkhMQxlo6sz6ChfR6Q41po1MzwnjX8cLBJVZc/rlflVhCWIzNXrINiZuZWs/a165dq80tQ6rayUQjSJ0MNVo+ZlpWkdebOKogHvcucSE5jS0SRUXjjBovswCUlUqPOBT2s3o4VKRqprXreYMfF9kb1++s+FUw55QEkmlnWUYQExceI5kaqRAkFQVJUF/o+wy1aZ35Ix3fkJUS04L8YxiuGuodpguBpH1UVHfNiKUKOEbCTH3Myl649KT4U3OQxBEXlC434kJ+UQpyp093CW09BU1Yy3DyaS4+1lHJ85bCG+ZI+6cbYcv3SpHQXcxiIwk1Go1o3NOeky6fCcYsPLSx0DiNgDFonbGH69tFUDy/irOK/noGOIvKVcSyuo9jsTlcny3eDAdV36uW6WSwIFKe383uc8PYKoW+X11abZgfLsxvBWeL1+FY6NOvGvlxfnqkt6f68MjhP/R8PywNwu+dWfjVApRbYatV/crfTyzdC6ulQcu7debwTx9kF3/57tPd1txWc5s9zO/N8/DxxfmVM8ht+vf2/qW9Pd/3G3Rr2PtX7PLe3qX9G3TJ7fza/wHBjTkNeHmDkQAAAABJRU5ErkJggg==",
 	sk_rage = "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",
-	spd_x1 = "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAMAAACfWMssAAADAFBMVEUBd/gChvkIl/gBASjz+vsPpvgBZ/cAABQAAAAmuvgYs/gyxfgDFFUAMtQALNEDSdBP1fcFAiUAPOgIOHUBRe633PoBACMDWe84OVQZRnARFTUmRm+K/f7M5vcAAB614/cHOo0EAiVv4/aQ5/YFJmtDzPh3/f6w+PsJRo0JJFYFSbgJVrnm6O8Xw/ymqbkw1veXmqvO9/oCC0cGVcsMdtYDByoEG2iyucsDBycAAFUCKJEDOK4KZs1P9v3V2ecEBBsCADcIVZQKZ64rOWZXV25k3faXptDFx9QEDS0CFywt4/tYZJROZ6mDmdSborWItfwFAR4AAH8Ug7UTgNUY1v4wrcgjqPleYHdsgbx6kdBvl+OIh5iXw/+prcAFAh8XFxcHHy8PEjMAPwAYMl0KUXwbe6gZl7khIjUgLVwnOjo4TZAye5c7orgz8P9AP1dNTmRVc7hefsVF4fdjZHpyc4Zlg5pkidl/qO+qve+8wtqky/+30dvFzecAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACYyVDzAAAAwHRSTlP+//79//7+/gD+/v/+///+/rL+/v7/1/7//////v/c//6N///+//7//v7///////7//v7+/nD+/00D//7///8oCv7///////8wHP7//////0oC/f//+///////////YgsgVAT///v7//8N//v9///////////+///////8/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD7IGZBAAAErElEQVR42o3Wh1viSBgH4Ml8yUwCAaRGg56AUUBFRMBe1t5Wt97d7u1e7733++Pvm5mEFHzO++kTIeTlm5IZQ0yVLz/MV+DeVPLDD0xzSwAi2UdDVO3jajRTU1PqGKb6sQ1QvzSfKLhlXlSg/evfvV6z2Zwey0KY6YWJb6YANlXFLXMT4OtpRM1ec1ZkLkxD5rRxejqBaSzs7V19ZsPQfCAqXgC8ubc319P1Hn48P58OYmFSKoaKlf6p+zzVxppb5Mn7FXRXTR0zNzGClnIojUDJpLqdjmHDBVYcwqffdkMXlBpVMxJJp4wB1E1yCe1utxE4hJYVc+OyY1APLkkdnl51xbg0lEvf4yg1UrQPQ5Jfs5439J5ikYaOOYqRB5rS2FqecK+Tnu4F5QRLJzsohCIqBiV2hfBiJ92YmEcXTMFbS8XWM19Gr49AhhCmOhON9HwwC+hqnHNoGZaoFxea5r/wYXciMuPWANyNVZevD8bqaSJJaAV9s3b5pK7vn2BRaow7ZRVMpbvh3FnGkoC6vuJye/dO50OOMBhHS4yiD/VlLFrTxhwZwaKEcuTl6AcwVlQZDB4kfEPBcMaiUF9+2y+qjaDEAeykU5Gbox/CoKiWgJrf1I4VOkpj0C8ac4RqjhjVYuTOElmKQVl0nYRKtNSHhoSj4UtCffn7mNTi0B88/InC3gxG3wBgkQ7GYDjodDGAMzNlzGz5UZWvOREnoRhVhNEZVlCp8uzs6x/bnG9HXQQaSThi5d+ruFS2WdRhRlCL3IkSKld+/YPL+XqOxAoSBbGPhqFpSTgryr1zLMo5JJEA4uq5A86UHz2U5Vg4f1T7D0gk9Mut7bDI/XJ09EzSOyFREMsBB68faV4LcEspUrlCSkkoLhHwr9++iJcjgzY/OT//mR/Ja5JQXpID9+FXEBsU/AKXr+LsbvAWDSAPoX+VjU3ithoUdVajLb4hb3je0sbg6Pv7nm3vOIodtZY0bdA6bMOygO9KqEVhdJ4YY+KAHbM5LuRD/OfP+eo/5wLWIlBLQmUZo0Vs4LnLJ5eXX3GAVdFUCTUf0jEoHdNcFxu48vm+rv+J3Q4hVhRbB97ud9VDWORVsZBxf7a5zWMVxXokxAhFxDExwNdyZR5zr8Zvdf0s1lTmGFpYacTE6z7n+1jxlgPbERVvuYeXUlKQTWUFSmNNDOPxFbkZ/MK9NRdncuM7IakjoccKsZKR1PgrbOcZ1jwRY4Pbjz4JhNJMYQ37aJNCZtTLOASxiVzzMxwddcsJODCcbA5hBQalTCDjzgH3pvyCc/fsj2vg1ZuXL29eAFCSLexAheThkGQzWSZXaaKp27gB4G2Lky9+VVokky2t41MHPshRB2WOhBvWaFOquWAv4dFt75Ka1257Xq2UzZZyAAfEzOOuU0CZzTgsubsQJs8xFrwr4ZUFxxZPVuYBwGGqlM1k0I5Hnox8lMkWHA9APj3WAT4xWEHQ+1NwnHWAx+J59QFK3n5KnBKmIKNeyDfxMyXGFnGR1dXz6hZ2E8BuLfVz96S/WBNDXA+fyesgR/ze4PRA5bEZQtMc5uF/Jb/pgwCa5kG9Uqnkx1Kvh3/r7x2MLv8Xq0GogBst6Q0AAAAASUVORK5CYII=",
-	spd_x2 = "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",
-	spd_x3 = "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",
+	spd_x1 = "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",
+	spd_x2 = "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",
+	spd_x3 = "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",
+	spd_x4 = "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAYAAACohjseAAAbRUlEQVR42nWaeZwcVdX3v+dWdfdMz5JMNpasZIEQA2EJIBBAIUDwxQUVQXhAFEF8EAVFQRZxwQV9EMEXMRhfICwBIiZsgYQAISTsSwJZSEIg+zbJrD29VNW95/3jVvdM4LE/n56u7qqpuuee7Xd+5wiffhnAATBhQjZYI593hlMxZjLO7SNIA6hRNAEVIAQFRAEFSb+iKAIqCg7E9Lm3IEB6A1VVBEFV0/PGX2OMX5L4P+qsiCkgZjPCUjX6FKUVb6XrDtL/1b7CyCeECwALE7IYLhHRS1Am4SpACa09m9oefPoln7hx9ajvc/V/+T+t/SoIqcTp//d+9l6VA+orhOFCNLkNu/b5TylobwFPCuGlhMz4I8UG/0CCw9W2A2IZdYjjyCOE0SNF+rcQZjMYARMEmNCACNY5rANFUHWoAmJwmqrL+HNYB1JdtIL1Sic0YIHA3w9raysUTZdtBCn3oOs/Ut55Q3n73VBdSZAmMDoTW/cjWN7RV8hUwLMDmG0JDjxDNPMozjYqhSh3/Kmm/lsXmuHHHsuUETkOrQensLoMGyLodhALROrfLt1c6yDR9O0g9jaKVbDif1fAuVTM1KpRf+yqx+n3miocqPWfEgOr34N777Y88wRKfQYTLMP1fAE2ba8KKTWzDA86Tly4EFeu11w22ufGX4cHnPt1LtwXTs44tsUJ75aUTRUoJlBGcOkiYwdGvQE59c7n0lXFDiILCV7Q2EFFvbLidINUIbEQoyRI7XziwKqCCKJgDAQhVABbMUCIZEHmPY3ecl1MoSeHya1UZ06BFbtIbcXApGYx0buoGyX5TDzmrhnBmFOP4Qsu4oT+8GzZkFGknwptPegTO5TtEVSskFivGeeURIXEKc7536ohw6Qas87vqaqi6k1PpU9o6PsGbxLax20FTE6gSdCBIEZxbQ5pzMI7y5EbLoy1UMqpZBbiVp1eDSoqMuCXiJyp0lMZ/j9/D0efcQKuvcx+/QO2WeH0vPCVZsMReeH4/kIxVp7bpQRVQRBUvCr8Xqc7rpLuYfqrgEmjrFFJhUzPpa7YK5D2ClvbAEFj0G6Q1vTOgwN0ewXZdxiy79hAlvwrQuoPRAauQXe/b2DCvhi5WF2by515Xthw5ils3FLmoIEZBgZwYZPhkDqIE0cx8k9a26nEkaA2Na1ESWI0SUSTRLEx6iJRF6MuQl2suFj8caRoDC6p2mGacBJUE1QSvD0npHasqX1Xj72zq0N1C+jHDgZk0F0VdPKpcOzXA1ybigQ/hSMzBqNfUZcMMvVNru6iS2RTG0wcGDAhC0cFhgHGSSVy4hDyWcP8HfDwNqHeQGxRl6A2VpJYSRLFRajGilrFWkUTRWPUeSFwFlXbR4AEcChWBQtqfWQVmwpl07cjjVDVDVBRUdXdCjsVWgzaAXr6ZUbCJqcuPoyg/HmDkZNEC6oTj6E8cgwmijm2xbCyAw7Le8PPBIZcCEt2Kz9c4Q3OOlHnUjdxos6C8wKg6bEmvZ8ae015IXxC08RvgCQqWIEYqQqtSSqUE8R9Qkh/jRKn5rxLQQ0kETpwPDrmeCfaIxi+alA9GCIJJk2WSgKH1DuiGN7tVl4pAIFolxO9a4PyzbeV9opiVIkdWBWcS8N99W0Ra72g9Arkfcqblg8uqcb8eUlzSOrUiXqhUv9TR2+ecdqrVb853mx3WMgqlIHRR3lVO44NgUEQYvY7AMowqp/wXrcypUlY16PM3Kis6hZWd0GdgjioOCRxqqpCalGo7SukiroqfKsmOR89RUFdqqlaxPQH6TmfA036s02Djcje11eFDxXKqWBDvXa1eZQIGQQdHKKagQAb5AkVrBGCCG4+QCWXMbpgm2NVJzQbpaSQGEOcWJw1qCrOpkGuKpxaIQjAGCWKRW3QC9o0hZsOr7Yg9Kr2JuuRjpOatn1GD/yNkz4wUfukj4LzKMMIVMSHYqkDDKqaS3ERaOIkB0RO6S5BwcLzrfBamxCqUshkKFcylHckRGSx2RAbO2+mqRmqAJkctCm0WyFXJwQeEUgVoliFTEawdciuCpRzkMkJ1kpNuOrigzqRLhWJckJdnQ/bTqu4Rig6KKaBIHIQpaZcqZqHmLCa7at5tWBhfQFOe1O0PXJ0VBQNM0SLVxLN/C3s3ogZ8znkop+LG9mIFiqICVHj0DiD3Hc/vHovEBAcfR7uGxfhwli0nKSLDpF122H2r2DHcoIBE+BLv8AdNhItFAU1IKJUMsjcO9CVj2EaBiHHXo6eeLJoUvSBpghETghS/K1ArEJSq1EAdQFm0LVoVC9TvqTh6LEMaLR0dQmtJSjG3iQrWyvEN12Etj4PURHduQh5631h6OfEDO+HFkuYfB3m6Rdxj18C0R6IduI+noNZX0A+MxVtEEgsgcvB9GvQjQ9AUkG738S8vwCyk2DsaIjLBHV5MfMfE138Y4i60J616AdzCDpbhHHHCHHi8aKRvUAAjSJUQti+EflgrkFyPSat0wDBKZQdFCNQJySJkoQBuvoDtOcdxow7lNdff4bTzzgfu+dZDW/7MrpomWi2AdsN8t58kC5+du1PZOnSeew/bBJ29W0Et38Xs71M0FJPsHMHbusLNDYOYOmSJ+SSS6/AVtYjj16IeXoukm3EVSx88BQqJe76+5+Z9fDDZLJN2NeuJph5HbQFkMmkfinVAJSCY2qoX0AM6rRq0qTAOEpSgKy+apG4BOLYZ5/BHH30JOb++6+ce+4FRMW3VKZ/i2DBUsk0AGEGNGDkyP047rgj5MWFM+XQSSdJvOlRwtu/ib63kURy4BJpbhoskycfwt3Tb5Ebrv8llm24eRdLMHuGhBpA0Ayal7HjRnLuOdN44vF/yoCBQ0g++BPhI5ciu2PINUCS+MiiKTiwVQF9qjU1JJtKX3ZewDhRkiQN2yYEFeK4TKkUEYYZZs2aztVX34JNtiv3n6Pu4afT4FCiUi5hrWPMQWP1hYWP6ClTz5Roz3yCO7+NeWcZZAaoWtWOzi5KkdXf3Hw1M/5xH0GmmWTJVeh9t6KVbqCLnkJBrINp0z6nixc9qQdPOFmTHY+TmX2RyMZtkGuGOPYoSKvIpwZixfQtetV5P3XOR29Xw4l+a4wJyGazRImjUIz5059+wu23/x5LjJ17NWbDW0CLBMYQBEbbO4o0t/Rn3tMPcMGFV0ncswzmX4XYdlQgE4aA0NZVlou/e7Y8+fgMWgbuS/L+7wn3LAP20WwmIDDI7o4in5l4EIteeFBOOOE0idrnafjYOciq9yHbDEkMGUnJDpMWH2JM1TwlFayUeABdRSMap5gQQZ3DOVsz986eiB/+8GJmP3of+XxE1LVKRAKqTIoJArpLEZETnXnfLXrddTeQJDtQVyIIAnHqcGoQE2hrZ5lpZ5zC4kXPcOCBE4kqmzHG4Zwvf00Y0toV0TRwEPPn38s3z7tU4tIKgifPx7z6PGT7Q855DfYhOIxUYUEKo3rS5K2uD9CtKjlNKE4Vh+Aw7Oqs8PWzpzH/2UcZMmQgqh2EQZBW9ooxhnLsaO2O+e1vfyx/v+uPAhFRFGsYhloFK5hAt7SV9aCJY3XJy49y0kmfx7kuMpmsOiC2CiagoyfWsmZ56MHb+fnPb5TEboFFF2JeuQ/J1NdMVPsQNLbKIWkC5TjFjn3fqdMa8f4cW8Wm+RUTsLmtwnEnHMlLLz6iQ4eOplDohrQijxJfKCQOtndU9HuXXaiP/ete+jU3kMQxjjSYqRCGIVt3V8j0G8K8effLtDPOpLOzq0aDqCqBMZQip9s7Y373u6v561//B2dKuFevQB69HZOtVtYK4ELQoEaAABr3yS2uLxFX3RXBqWBVUfWmaoKADa1lxk4Yx5zH57J23aZ0z6TGjSmC04CPWyt89WtfoCczgq6io6UJXEq8WOfvtbszYkj/Ov46Yya7du7BOe9Xsa1ajwGnumlPhR/84Dsy9oCRfPs7V+qu53+NaTwa6ptwKZWZsgnSC16tVLWpxKiHP1IzU1X1gD/lYqzzZ+rrQra3xwwaPV5HHTFVo8SCBFiHXxieUzFhwKb2iGHjJxI2DMImCbH190qzGmFo2NUV685ygGnan9haYufztDGQCSBBaIsClnxY4uhpp/DlS67DSRu6fiGOoEo8SthLS0ovE5SYvQpNtVUdVKsC/y0IILLCji5lcwfsKRk+2lVhRE7kswcGWrGQCyEUaC/D1g7Y2Q2xGNZ+XGL/Y7LSkPeZOBNATwW2dMKWDqWQwPrtlslDlEmjfCzMZoRCBTbs8c8rxFCsCLcvgZeXtglk1Jh9wAVYT8NpWGNBnPRSA9VcYqt0QcqRiQ8e1RJsZzusbXVs6YJSDNmMY8kK4StjigQ0ExiloySsbVW2dSrdZUECR09keHOl47JjikRJnsgpH+70C+8qe02GIby9SuWzTe0E4RDtKCV8tEXZ1unjRDZUshlYvbWOJQ/NZufimxEdiBs+FU124NkfFZPaps/0WqMQUuRfowd62XSB9iIs/UhZ+rGyowsyRmjIWFZvzbLqteXS2PEiYFiz0/LqBsemDiVx0FjvwcPCN0M2LHmAxrBT28oBb29yrNmplGLI5yAjllfWZnj32QdpLL9Naxne3GjZ2uGNrSHnqFjhmeUZ5t19m+587nI1rp/K8TOww0bjKl3VJGGMZ9bSOqxGDYjWOJNaqlBUY3oqyrLNju6y0piD5jqhPkx4bV0di55+i7Z5Z6sWt7O5B1ZvtxiB+hDyOaW9R2TeG1lZ9tB1Ulr+fyWsb5Z1OyxtPUogkDFKoex4dlkdix98iO6lP0WCkM1tEMVKfQbyOUcpDnnuLcOLd13PriU/BdOCnnQPevL/SRnwXBWBV01UBXU+THoqQLAotqo4H4H8fgjO9VLOkbW8uKqO15+az+4FP4W4A5NrxDkkEFVrIQgcW9oz8uyrEatm/5TS6ntoGTrB+7IqAVAXWvYUAhauzPLOI7ey57XbgDpMkPHsvaKhSdjUXsczizt5f9aVFD56BJM7Hv3cdPTQ8RB1gzal8cKgCGHNPNFe0BanwlUFTLRWSItAJjQEIXSUHHPfyvHO3H/S9fINiOSBekTQbBYJg4B8zrFmZ06eWtSpax/9ofRsfAqkWdWVpdrPqM86dnVnefp1y3uPXEPHirsJzCCxrgDOIgLNecfmjjyPz9/Fyge/R3nnXKT+VHTqP9Fxw6FchIYs1QSsKVgL9+oK1fJeysomqhhSgsT7X+IgEyjtJcOC97Ise+R2Ot64CTFDMfl9oLCUJKqIddCYt7KxrYE5z2zXtY98m6j1eUzDGbjiRgyBihjJZ52s3lHP4y916MqH/pvSpllI/lQwgVJYKk6hKet02ZY8Ly5czaqHLqPSsQyz7w/Q025FB2Shp0gNH9q9m1emdlRlq1S8D9q0weB6O1aq0JBJZFd3wD0LlRf/dhVtb9yAMSPhhAdh8Cm+aDcBGbG8sKqB+2at0LX3f52o9WXMfpdhjvuTQhnnSuRMxJpdWf41fwsr7rlISpv+hWn8InrSLLRhOFAmk8sxb4Xh/nsXs/yfZ1HpeJvg4DMJz/o2uZFryeRWQL8QNOt3X6sNOM/EhLVyqdaCU7B4H6xRdBZEqK/LsqI1q/c8082aR39E4eP7MZlJ6Al/Qycehn50L6DYTIM+tSKQZ/69lF3zv48rrcYM+T56xh1KvB1UyWXzPLFqEHfOXMGGx76lSde7YgacjzvxzzB4IPpGgkhe/3j/ejZ2trLnyZ+hajHBAdj1y7Crp6SaqUNGnYg5/VbUHICLvbJSp5LQazFtvvamhqr2PM9jGkED3l+zm0uuX8Cq52YQbZ+LqZ+KnnInOmoExOCCfoDllruXUO5vdffia3BxK2bEb9CTr0UbI2xbHskMYfPWD7jsO5dT3Piy2vJKzP4/VnfiH6DJF6E67BTYM5vn7rsKaIfcOAlGHKl23RL2G7g/Z33tx+Rydaxbu4Vn5s1Gn70WPfsBcLmUpBBANPS9H+lFMqYP/6gGogo6cqJK81Rp3foErTPPAmKk31fRk+9ERw5UKgUkqBPGnwMbHmHj29OBu4B+yLhbcFN+BLkCFC3a2ASTfol960q618xQYRBmzK24KT+EsMf31kwEh38DJMBs+jc0DIUTPwfP30AY9vDov6cz5fjJAHSV4aDxK9mx8V1MeQ+E+6edcC9HWKMrkrSWMmmXsi+b3BSiX/gL8vpYpGsNDD4FPeq7qv2BUhdIBo3LyugJMPVhMR/8P3AOHXk2evBJYLohCXzKrRRh8lQY9QrS/j40jMS1DIOgB7JNkKcXcBxzLjrxXILxYJ78gUY71vD7P/yFKcdPplAoUpc1UqiEauoGALs9hah7dfVNWGOfXS9t4ak3TZO/+FbS0IGqX/wtWgIygBaVCiDZNPKG4Ipw4KG40Xf4Bxkg6hRsQLXmpKURqazCdC5C4wJStwPb2AzSTLDraXTnKkx9P9z+R+HcgTCkAbPsNqLX7+SLX/4O117z39gkpq4uRxiCKauIpj3kokPre8tXVe2TJtT0tu5dH9o88Zw0pVhwFd9Lj1XRoE8jD9LWrheySksmCgTe4+NEaO6H2T4HN/sHWNeatifLmOFnCk0jsKtmAKH6UiePmfo3TL8xRHN+zdBhhzH9rj9AEkt7OUM+tIRh3zEDh4TVvodLizXU1KjkqllobbojfVkhUcEZSEIlFq2WkLVUYrWXsrNGSVJ/dqZPPZkjcO3o0zcxpH+W6dPvY9FLi7n44mtwmxepWzWT06edx/MvLpQHH3qY0SNHoa/ejDx4JcbBjH/8hf32G0yZjM6Ys1zLpaKCqHVa8zkNs2mx4Grdjl4NGoUuILs3evF0eh8wUAtAaUekJoD0Uahq7x4ZX2RKBtmzDi1sYPiUs7n00m/62Y4Tj2JP2x6WL1/JIw//lX79GgGY9dQbfPTQHcQ9cP11v2LatJMAuHPuOu699TouP2s2pQgCIxqGOYIgQoubUbMviFY5Ga31JiQUaE8XmxGvlSTtxyl7m6/TPq3lPiig2jTpbVR6bsMCtqKJDiVoOJy3X13AFbcs8vZhLf/4xx/luQWzyDfmAcdfHvuQZ554DjBMnXo6N/7yCopRwqIVnfzskm9DYQuZXB7rHKVIKfR0Y+023JxvIJtegUy/2uICGPwzoZI3k89SLY5Bm2OoC2BPmvB7OVP9hPb6aFX27qlXeVcfuAQRwVoI+gvBMMzWx3j9hQXUjThejjp0qEiQo6l/CwbLE291cfkFlxK1v8fgQcN5bM4D5Jr7EydKpdjDl04ezznnn0/TgEGUrR9+OGXKJI484mheeu5ZkkI70v9wdMu/jEi2bBBVENQYzwN8FMFgAZsq131i8fQ2d2rTPT7ACA5JRy7SgrkGAb3fJp3omFPh4F9hdD3XX/F9tuwsAo7unrImJuQPN/6C0s7nEMkxbuxIGXXAUOkulClHCSOGtXDCaVP5zBGHEaewMhcKx005grO/cxFNg0ajxe1ge9IAJi5l1dRP1tSjrLdgHOwf+CGWXueSXnWlvIWznihxafXv8PMhifiBGdLImqiQxEAWKbdi9szHaTN//s13deDAvHaWnUoQUKw47vrttxg0cDyqll2dCR91QJKtw2ZzlAjoKEFHD1KxUHFQsUp3DO9thO4e6/e8Oi2ESIgEnZDsQ/cO1X0RKgk8X4Az+sGutKkYBH2qKult5zitYtd0EqnW2xORaus5bQxa37Y1b/6cZNe/ufTSn/Pdqy6hszNmdyFLRxEmDo0YfcRkps/4s5x/zjn64bp1+rWLH5AhQ0fgXBlDQqEUc9rxB3Dl+ROls8dqJYGr/rSY5a8updS5Etnvv1LaMEZFukNEPwYzzn38vvIZhPoQ1pWhP8KxLcqrMRRcWljppyfpXNpV1XQ0LO3VanUOS9NzpkHMnvew2x7m+OO/JHdN/7W2dhVJsnmu+sWDrH7ndeY8eYce0K8oX/3KVL3+pt9x4/W/YNXjV+oqiilZVAcoh7gLtOWSO+ksRFRcHQtm3kzPtiVI9lBk1I+hdW7qVPJhCLwE+dNl5UL4VqtoU7OSxPBatydSjmmBDQY2xr5V3Ce3e0jnxyxQ0ZqGPQqS2rXOD9lpxbdgt5f66czXQ4a0hNwz6y1euvcXwA6u+NEEfn3LZVrcDIs3NAFFCZumqut/BBiHKW3Gtc5i2aaE5z40ZGhg1QafhYwZgo6/G9c4HJbPU6FBDLwscMhoCZJl2NYG+a8b0MN/hD7aCvkKdMYwLCcc16w01kO7QJuFHtdrrtXJOZtiI6eQOEF9dw6tzpr4BqgsOg/tXES4z2nk+u9Dz7qFiCtC0IzabWSGfRkJskQbn0PoQj/7FIw/zo9x9XSjcz+LJgX6H/w1MvV5OnduItr8MFI/FU6cB9tmKu//TJCWHtXsJL/LwfiZou4CMjYyt88J3cZD0Plbodn6Nq91MDCEofXQlAXJ9JJxVJk47c2V1jclBdCoSoU4JAyhdTuy5Fpcx0sCFTVmCHrgjWjTaGTFT9DSh+m1o5Bx1yBHnYWlBHHshwveex5ZcxMaf5Q6fg6pO1x04p0qzQ2w5EsJcXcWwrtVP/heGhkPOUBM/C6u0Mj+I5y5ebZxK/dHF26EfOwBXiXxJirV6bp0QMYjPvVDZ1V/NIqkEEhdn8aNQljnvaP0MWgFwiForn8arBIk3gYuRsPBkGuBuJxCqzT9ZJvBFZBkazr5kEWHnIDkKugr5zm6VwYijV2qOgHWbO8dp+TAr4gJ5uA6E/YdqXLtHYEWJqMv7oHudtAonfixvYuuwjHdq8uYCijVuZG9JnZxNk2haWGqFmzFC2iMtw6U6gBbms96i1hRr8mwCepboLkR6Xob3v6J1Z4PA5EmUXVfhbVzgUD2HmUed5GY8B5cAYIgYtqFgRl9gWjHSFybhShKw33f5F9l5FIhrPZp+1f75+nCnOuLV701VNNrlS6RT0waStrUqIKLMIQgA3kH5fXI2gcdG2Y7Jcki+Qi158K6OVWZPj3SzNgzxYR/wzEcOiDTP2G/Q5Xmw0TrhwlB3lP5mnZdqmWTpFOrlrTBaAWTDkhWfTWl/v2m9Ok5VqOyCBjxWrfuE/DJgAkRymhpm9KxTNn9lhHXGUA/ELNclcth7VI/KJ8Wev/7UPr4gQhXYvRCsckIpfyJ2ateHKr/YfhcaoC0d7z804/bO61Kn2/yH89Uh9YzQB4k+ACxd+Pc3+DDSq8M/Mcn9rlg/ECMmYbISaJ6COgQMPnU5pyvhF1StVlvXSKIGKnh1SrhKqq+tSqe+fHAQBVFxPVOZfsYjC9fJeXHXHWLFOkRZKcq72LcAmzhBdhS+vTa/ev/A+75Ds5XI2bcAAAAAElFTkSuQmCC",
 	btn_start = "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",
 	btn_exit_lobby = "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",
 	icon_goldbag = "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",
+	icon_star3d = "iVBORw0KGgoAAAANSUhEUgAAACwAAAAsCAMAAAApWqozAAACLlBMVEUAAAArAgD71gX7iQP7yAT7+Cz7ZQP7lgT85gv6WAL7uAT7dwNSAQD3SAHxOAD8pwX78xQ+AAD6+vcxAwA1BAD9+Uw6CAD8+W9IGQP9+4tBCABHFQJ/AAD8+tBCCgBJFwONJgHmKwBOJwhuRgL41yn75i78+rBMDQBOEwB2IwGuNgI8CwGYdQGwlQjWJwDWRgI9CgBCCwBVJgVpNgBFDQBVKgNnGwGnhQHIpQLv6oY7CAA7EQBbNw54HABmRSd1WA1/fwCFSAKOaQDbMwHVWQH5tzL77EYdAAEzGQAzMwBBCABaNyNVVQBhMABmZgCLFwCGHACGPwKZZgCEbkmRfVuRkQCzIwGqf1W0jCehkiyrnWHMmWbXsQfHvDzIv4bcxgnOxXDQx4nV1Q/e1S/7nCH/qgD6rCv8zCX5z3ri2kL57GYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADy3YSUAAAAjHRSTlMA+fv8/Pz7/Pz7/PwG/Pz8/AX90LD8jvz+/ItKAv1uMvr8/vz8/P36FPv6bPv6/PpaUiT7MhP9+/r6Kf//Ev3/A/j5/Pv9/f4KBbD/AxUFC/n5Cv78B/0G+Pv7Bfn5+fr5+Pn5/QP9/f35/QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIs/J30AAANySURBVHjajdUHd9pIEADgHa2klbTqXYDAVFMM2HGLk1z65Xrvvdf//wNuViuBnHcXbvx4fhIfw87OaiDkX2KeQpS+S/5XzGM4H0Fs24dpQGL4sjCeQkoOapus4KQMVWMM3UPaJgMYZ+FMVdUcLg8lfj+6PwnDQlGV9aGF2KQP61kYagrqMQxepXvkDpwnYZgJrKoQ451XJI7hhzKcaYgVSzn57xrtwCZdeJoJK7BqKXn0OAiCl3yvuRHlSllqNfaUa0wtN9/etwHjmzvdVRrDtVZoEquq5SnYyLTfvZRLrIoiXwxWcQQYo4dGokmM9VlMXY9ycT9Ku+8J3iODFGH+8JOvf7zJiqzGaoW9JJn+9d1Xj0b4gXiAmbsA73z6/U1RFBmi2vrCWt7EUAzDwOtf1mOAU+zug58wX4KdCDOtCaPCqtKE4fs/PwASj7LE9zWkYVmn1XzfQNq2hoLXQKLxFN/M0M5a1sD3rJakusn1Y8TW65g6aSqT1tglNhQPpWNS3T3G/jIPNS6qsUirb1WrxqDE0JnpLgELPPfory8qguH7DRano5amTh3XASCkA088SqfS1ItEjLvcSGmPoU/st2J4wjif+FKqMhiXUrw4dV33GDpV0yP4iOr6H8bOYju4qddhcj4UNpVnKIjgnOumtc/rUcYbzPWN+0zkteVxQr3QHT5VlcZSttN8M9zA/nHskTffhvz5ZLrLKzCrMTU/B1Fb6/h33jhJmhXTKhitMV+gDdpTaAXfZnLNjWWoufijSzjrBbce1HxSyK2jtK0xmNnsRB2fRePkprKshRmvsJ5HL42Lk+JvsdE7W+FKM7qA19pLPoO7sxeIPS6hxwT2PKEZW8IFaT3e6X2lnOLB5DInNwXEl8U4fnILq/ai49G0NAyVS+puXEdn2HTPsvArrNsVfgyPktJXKKZhujscDh3TcXRPnBLcSUvP41aFWF9WGpRL6rqbI8esuBhiVNWvot/aA3ydhRMPqYhnH+KYODJrjtPAbG1HQE7hrvLn74I6jnskJsqeswlzjmB+C1vOEKWzFbRjE7sjuFiMSNDCYtJeM7xnbheCXlRTcC74Yiuym1fwwb7ASzyhznaZy6xVA8S/Pl5fLR1niT8B9j71KVQR9Wtaz9h5P5Jv3Lv1e3EW4Vy9aIb1fnA/PsMZG9+T1/8Ah3NTBaC2MrMAAAAASUVORK5CYII=",
+	icon_coin3d = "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",
+	btn_upgrade = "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",
+	icon_upg_pedestal = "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",
+	btn_replay = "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",
 	btn_qmark = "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",
 	tile_lock = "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",
 	diff_norm_lock = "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",
@@ -1462,7 +1830,8 @@ getMapImageAsset = function(mapId)
 		mapAssetCache[mapId] = false
 		return false
 	end
-	local fname = "ThuThanh2D_Map_" .. tostring(mapId) .. "_v72.png"
+	local isSpd = (mapId == "spd_x1" or mapId == "spd_x2" or mapId == "spd_x3" or mapId == "spd_x4")
+	local fname = "ThuThanh2D_Map_" .. tostring(mapId) .. (isSpd and "_v121.png" or "_v72.png")
 	local ok, url = pcall(function()
 		local exists = (type(isfile) == "function") and isfile(fname)
 		if not exists then
@@ -2206,43 +2575,6 @@ pcall(function() screenGui.ScreenInsets = Enum.ScreenInsets.None end)
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = guiParent
 
--- Hieu ung am thanh nhe (SFX) co nut bat/tat
-local SFX_IDS = {
-	shoot     = "rbxassetid://12222216",
-	explosion = "rbxassetid://12222084",
-	frost     = "rbxassetid://12222030",
-	zap       = "rbxassetid://12222200",
-	laser     = "rbxassetid://12222140",
-	upgrade   = "rbxassetid://12222253",
-	kill      = "rbxassetid://12221967",
-	place     = "rbxassetid://12222124",
-	boss      = "rbxassetid://12222058",
-	victory   = "rbxassetid://12222253",
-	freeze    = "rbxassetid://12222030",
-}
-local sfxPool, sfxLast = {}, {}
-local function playSfx(kind, pitch)
-	if not saveState.SfxOn then return end
-	local id = SFX_IDS[kind]
-	if not id then return end
-	local now = os.clock()
-	if sfxLast[kind] and (now - sfxLast[kind]) < 0.06 then return end
-	sfxLast[kind] = now
-	pcall(function()
-		local s = sfxPool[kind]
-		if not (s and s.Parent) then
-			s = Instance.new("Sound")
-			s.SoundId = id
-			s.Parent = screenGui
-			sfxPool[kind] = s
-		end
-		s.Volume = ((kind == "explosion" or kind == "upgrade") and 0.34 or 0.22) * (saveState.SfxVol or 0.7)
-		s.PlaybackSpeed = pitch or 1
-		s.TimePosition = 0
-		s:Play()
-	end)
-end
-
 local backdrop = Instance.new("Frame")
 backdrop.Size = UDim2.fromScale(1, 1)
 backdrop.BackgroundColor3 = Color3.fromRGB(12, 14, 26)
@@ -2686,17 +3018,66 @@ function SEC.buildLobby()
 	header.Parent = lobbyPage
 	addTextOutline(header, 1.6, THEME.Outline)
 
-	local statsLbl = Instance.new("TextLabel")
-	statsLbl.Size = UDim2.new(1, 0, 0, 20)
-	statsLbl.Position = UDim2.fromOffset(0, 34)
-	statsLbl.BackgroundTransparency = 1
-	statsLbl.Text = "Tổng quái đã tiêu diệt: " .. formatNum(saveState.TotalKills)
-	statsLbl.TextColor3 = THEME.TextGold
-	statsLbl.Font = THEME.FontBody
-	statsLbl.TextSize = 12
-	statsLbl.ZIndex = 5
-	statsLbl.Parent = lobbyPage
-	UI.lobbyStatsLbl = statsLbl
+	-- Thanh hien thi Sao Ai & Vang Sanh bang icon 3D (thay the dong chu vang cu)
+	local curRow = Instance.new("Frame")
+	curRow.Size = UDim2.fromOffset(296, 28)
+	curRow.Position = UDim2.new(0.5, -148, 0, 33)
+	curRow.BackgroundTransparency = 1
+	curRow.ZIndex = 5
+	curRow.Parent = lobbyPage
+
+	local function makeCurPill(xOff, iconKey, strokeCol, clickable)
+		local p = Instance.new(clickable and "TextButton" or "Frame")
+		if clickable then p.Text = "" p.AutoButtonColor = false end
+		p.Size = UDim2.fromOffset(140, 26)
+		p.Position = UDim2.fromOffset(xOff, 1)
+		p.BackgroundColor3 = Color3.fromRGB(22, 26, 52)
+		p.BorderSizePixel = 0
+		p.ZIndex = 6
+		p.Parent = curRow
+		addCorner(p, 13)
+		addStroke(p, strokeCol, 1.8)
+		addGradient(p, Color3.fromRGB(38, 42, 82), Color3.fromRGB(16, 18, 38), 90)
+		local u = getMapImageAsset(iconKey)
+		if u then
+			local ic = Instance.new("ImageLabel")
+			ic.Size = UDim2.fromOffset(22, 22)
+			ic.Position = UDim2.fromOffset(6, 2)
+			ic.BackgroundTransparency = 1
+			ic.Image = u
+			ic.ScaleType = Enum.ScaleType.Fit
+			ic.ZIndex = 7
+			ic.Parent = p
+		end
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -34, 1, 0)
+		lbl.Position = UDim2.fromOffset(30, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = "0"
+		lbl.TextColor3 = THEME.TextGold
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextSize = 13
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.ZIndex = 7
+		lbl.Parent = p
+		addTextOutline(lbl, 1.4, THEME.Outline)
+		return lbl, p
+	end
+	local starVal, starPill = makeCurPill(0, "icon_star3d", Color3.fromRGB(238, 194, 52), true)
+	UI.lobbyStarVal = starVal
+	UI.lobbyStarBtn = starPill
+	local smDot = Instance.new("Frame")
+	smDot.Size = UDim2.fromOffset(10, 10)
+	smDot.Position = UDim2.new(1, -6, 0, -2)
+	smDot.BackgroundColor3 = Color3.fromRGB(232, 58, 66)
+	smDot.BorderSizePixel = 0
+	smDot.Visible = false
+	smDot.ZIndex = 9
+	smDot.Parent = starPill
+	addCorner(smDot, 99)
+	addStroke(smDot, THEME.Outline, 1.2)
+	UI.starMilestoneDot = smDot
+	UI.lobbyGoldVal = makeCurPill(156, "icon_coin3d", Color3.fromRGB(238, 168, 42), false)
 
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, -16, 0, 228)
@@ -2839,22 +3220,25 @@ function SEC.buildLobby()
 		end
 	end
 
-	local shopBtn = makeLobbyImgBtn("btn_shop", "CỬA HÀNG", UDim2.fromOffset(128, 48), UDim2.new(0.5, -340, 1, -64), Color3.fromRGB(236, 134, 34), Color3.fromRGB(186, 74, 18), "chest", nil)
+	local upgLobbyBtn = makeLobbyImgBtn("btn_upgrade", "NÂNG CẤP", UDim2.fromOffset(112, 44), UDim2.new(0.5, -351, 1, -62), Color3.fromRGB(244, 186, 32), Color3.fromRGB(204, 122, 16), "star5", nil)
+	UI.upgLobbyBtn = upgLobbyBtn
+
+	local shopBtn = makeLobbyImgBtn("btn_shop", "CỬA HÀNG", UDim2.fromOffset(112, 44), UDim2.new(0.5, -233, 1, -62), Color3.fromRGB(236, 134, 34), Color3.fromRGB(186, 74, 18), "chest", nil)
 	UI.shopBtn = shopBtn
 
-	local bagBtn, bagLbl = makeLobbyImgBtn("btn_bag", "KHO ĐỒ", UDim2.fromOffset(128, 48), UDim2.new(0.5, -202, 1, -64), Color3.fromRGB(168, 68, 224), Color3.fromRGB(108, 32, 178), "chest", nil)
+	local bagBtn, bagLbl = makeLobbyImgBtn("btn_bag", "KHO ĐỒ", UDim2.fromOffset(112, 44), UDim2.new(0.5, -115, 1, -62), Color3.fromRGB(168, 68, 224), Color3.fromRGB(108, 32, 178), "chest", nil)
 	UI.bagBtn = bagBtn
 	UI.bagLbl = bagLbl
 
-	local qBtn, qLbl, qIsImg = makeLobbyImgBtn("btn_quest", "NHIỆM VỤ", UDim2.fromOffset(128, 48), UDim2.new(0.5, -64, 1, -64), Color3.fromRGB(244, 206, 42), Color3.fromRGB(222, 132, 18), "star5", Color3.fromRGB(214, 52, 58))
+	local qBtn, qLbl, qIsImg = makeLobbyImgBtn("btn_quest", "NHIỆM VỤ", UDim2.fromOffset(112, 44), UDim2.new(0.5, 3, 1, -62), Color3.fromRGB(244, 206, 42), Color3.fromRGB(222, 132, 18), "star5", Color3.fromRGB(214, 52, 58))
 	UI.questBtn = qBtn
 	UI.questLbl = qLbl
 	UI.qIsImg   = qIsImg
 
-	local setBtn = makeLobbyImgBtn("btn_settings", "CÀI ĐẶT", UDim2.fromOffset(128, 48), UDim2.new(0.5, 74, 1, -64), Color3.fromRGB(48, 148, 232), Color3.fromRGB(24, 86, 182), "gear", nil)
+	local setBtn = makeLobbyImgBtn("btn_settings", "CÀI ĐẶT", UDim2.fromOffset(112, 44), UDim2.new(0.5, 121, 1, -62), Color3.fromRGB(48, 148, 232), Color3.fromRGB(24, 86, 182), "gear", nil)
 	UI.settingsBtn = setBtn
 
-	local lobbyExitBtn = makeLobbyImgBtn("btn_exit_lobby", "THOÁT", UDim2.fromOffset(128, 48), UDim2.new(0.5, 212, 1, -64), Color3.fromRGB(224, 58, 66), Color3.fromRGB(158, 24, 34), "close", nil)
+	local lobbyExitBtn = makeLobbyImgBtn("btn_exit_lobby", "THOÁT", UDim2.fromOffset(112, 44), UDim2.new(0.5, 239, 1, -62), Color3.fromRGB(224, 58, 66), Color3.fromRGB(158, 24, 34), "close", nil)
 	UI.lobbyExitBtn = lobbyExitBtn
 
 	-- Modal Cay Ky Nang Vinh Vien ngoai sanh
@@ -2917,7 +3301,17 @@ end
 SEC.buildLobby()
 
 local function refreshLobbyStats()
-	UI.lobbyStatsLbl.Text = "Tổng quái đã hạ: " .. formatNum(saveState.TotalKills) .. "  •  Sao kỹ năng: " .. formatNum(saveState.Stars)
+	local totalStageStars = 0
+	for _, stv in pairs(saveState.StageStars) do totalStageStars += (tonumber(stv) or 0) end
+	if UI.lobbyStarVal then UI.lobbyStarVal.Text = tostring(totalStageStars) .. " / 84" end
+	if UI.starMilestoneDot then
+		local anyReady = false
+		for _, goal in ipairs({15, 30, 50, 70, 84}) do
+			if totalStageStars >= goal and not saveState.StarMilestones[tostring(goal)] then anyReady = true break end
+		end
+		UI.starMilestoneDot.Visible = anyReady
+	end
+	if UI.lobbyGoldVal then UI.lobbyGoldVal.Text = formatNum(saveState.Stars) end
 	if UI.permUpgLbl then
 		if UI.permIsImg then
 			UI.permUpgLbl.Text = formatNum(saveState.Stars)
@@ -3166,7 +3560,7 @@ function SEC.buildGameUI()
 
 	-- POPUP CHON 5 TOA THAP KHI BAM VAO VUNG DAT TRONG
 	local buildPopup = Instance.new("Frame")
-	buildPopup.Size = UDim2.fromOffset(430, 86)
+	buildPopup.Size = UDim2.fromOffset(312, 148)
 	buildPopup.BackgroundColor3 = Color3.fromRGB(20, 24, 46)
 	buildPopup.BorderSizePixel = 0
 	buildPopup.Visible = false
@@ -3199,9 +3593,11 @@ function SEC.buildGameUI()
 	UI.bpClose = bpClose
 
 	for i, td in ipairs(TOWERS) do
+		local bCol = (i - 1) % 5
+		local bRow = math.floor((i - 1) / 5)
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.fromOffset(56, 60)
-		b.Position = UDim2.fromOffset(8 + (i - 1) * 60, 21)
+		b.Size = UDim2.fromOffset(56, 58)
+		b.Position = UDim2.fromOffset(8 + bCol * 60, 22 + bRow * 62)
 		b.BackgroundColor3 = Color3.fromRGB(28, 34, 62)
 		b.Text = ""
 		b.AutoButtonColor = false
@@ -3248,7 +3644,7 @@ function SEC.buildGameUI()
 
 	-- POPUP NANG CAP + NHANH TIEN HOA CAP 3 + MUC TIEU + BAN THAP
 	local upgradePopup = Instance.new("Frame")
-	upgradePopup.Size = UDim2.fromOffset(266, 124)
+	upgradePopup.Size = UDim2.fromOffset(266, 126)
 	upgradePopup.BackgroundColor3 = Color3.fromRGB(20, 24, 46)
 	upgradePopup.BorderSizePixel = 0
 	upgradePopup.Visible = false
@@ -3306,7 +3702,18 @@ function SEC.buildGameUI()
 	)
 	UI.upClose = upClose
 
-	local upgBtn, upgLbl = makeArcadeBtn(
+	-- Nut cam co linh gon dep ngay duoi nut X (chi hien khi chon Thap Goi Linh)
+	local rallyBtn, rallyLbl = makeArcadeBtn(
+		upgradePopup, "CỜ LÍNH",
+		UDim2.fromOffset(58, 19), UDim2.new(1, -62, 0, 23),
+		Color3.fromRGB(224, 64, 58), Color3.fromRGB(154, 28, 34), 6,
+		{ TextSize = 9, ZIndex = 36, Depth = 2, Stroke = 1.3 }
+	)
+	rallyBtn.Visible = false
+	UI.rallyBtn = rallyBtn
+	UI.rallyLbl = rallyLbl
+
+	local upgBtn, upgLbl, upgFace = makeArcadeBtn(
 		upgradePopup, "NÂNG CẤP",
 		UDim2.fromOffset(250, 28), UDim2.fromOffset(8, 52),
 		Color3.fromRGB(64, 188, 96), Color3.fromRGB(28, 132, 58), 8,
@@ -3314,9 +3721,32 @@ function SEC.buildGameUI()
 	)
 	UI.upgBtn = upgBtn
 	UI.upgLbl = upgLbl
+	UI.upgFace = upgFace
+
+	local upg5Btn, upg5Lbl, upg5Face = makeArcadeBtn(
+		upgradePopup, "x5",
+		UDim2.fromOffset(80, 28), UDim2.fromOffset(93, 52),
+		Color3.fromRGB(58, 198, 94), Color3.fromRGB(24, 134, 56), 8,
+		{ TextSize = 9, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 35, Depth = 3, Stroke = 1.5 }
+	)
+	upg5Btn.Visible = false
+	UI.upg5Btn = upg5Btn
+	UI.upg5Lbl = upg5Lbl
+	UI.upg5Face = upg5Face
+
+	local upg10Btn, upg10Lbl, upg10Face = makeArcadeBtn(
+		upgradePopup, "x10",
+		UDim2.fromOffset(80, 28), UDim2.fromOffset(178, 52),
+		Color3.fromRGB(58, 198, 94), Color3.fromRGB(24, 134, 56), 8,
+		{ TextSize = 9, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 35, Depth = 3, Stroke = 1.5 }
+	)
+	upg10Btn.Visible = false
+	UI.upg10Btn = upg10Btn
+	UI.upg10Lbl = upg10Lbl
+	UI.upg10Face = upg10Face
 
 	-- 2 nhanh tien hoa khi nang tu Cap 2 len Cap 3
-	local evoABtn, evoALbl = makeArcadeBtn(
+	local evoABtn, evoALbl, evoAFace = makeArcadeBtn(
 		upgradePopup, "HỦY DIỆT",
 		UDim2.fromOffset(122, 28), UDim2.fromOffset(8, 52),
 		Color3.fromRGB(214, 96, 48), Color3.fromRGB(154, 42, 32), 8,
@@ -3325,8 +3755,9 @@ function SEC.buildGameUI()
 	evoABtn.Visible = false
 	UI.evoABtn = evoABtn
 	UI.evoALbl = evoALbl
+	UI.evoAFace = evoAFace
 
-	local evoBBtn, evoBLbl = makeArcadeBtn(
+	local evoBBtn, evoBLbl, evoBFace = makeArcadeBtn(
 		upgradePopup, "SIÊU TỐC",
 		UDim2.fromOffset(122, 28), UDim2.fromOffset(136, 52),
 		Color3.fromRGB(54, 152, 218), Color3.fromRGB(30, 88, 174), 8,
@@ -3335,10 +3766,11 @@ function SEC.buildGameUI()
 	evoBBtn.Visible = false
 	UI.evoBBtn = evoBBtn
 	UI.evoBLbl = evoBLbl
+	UI.evoBFace = evoBFace
 
 	local targetBtn, targetLbl = makeArcadeBtn(
 		upgradePopup, "Mục tiêu: Xa nhất",
-		UDim2.fromOffset(146, 28), UDim2.fromOffset(8, 72),
+		UDim2.fromOffset(146, 28), UDim2.fromOffset(8, 88),
 		Color3.fromRGB(108, 74, 186), Color3.fromRGB(66, 38, 134), 8,
 		{ TextSize = 10, ZIndex = 35, Depth = 3, Stroke = 1.5 }
 	)
@@ -3347,7 +3779,7 @@ function SEC.buildGameUI()
 
 	local sellBtn, sellLbl = makeArcadeBtn(
 		upgradePopup, "BÁN",
-		UDim2.fromOffset(98, 28), UDim2.fromOffset(160, 72),
+		UDim2.fromOffset(98, 28), UDim2.fromOffset(160, 88),
 		Color3.fromRGB(206, 72, 76), Color3.fromRGB(146, 34, 42), 8,
 		{ TextSize = 10, ZIndex = 35, Depth = 3, Stroke = 1.5 }
 	)
@@ -3419,6 +3851,22 @@ function SEC.buildGameUI()
 	infoLbl.Parent = botBar
 	UI.botInfoLbl = infoLbl
 	UI.trapLbl = { Text = "BẪY: TẮT" }
+
+	local nextWarnTag = Instance.new("TextLabel")
+	nextWarnTag.Size = UDim2.fromOffset(84, 24)
+	nextWarnTag.Position = UDim2.new(1, -372, 0, 7)
+	nextWarnTag.BackgroundColor3 = Color3.fromRGB(186, 38, 52)
+	nextWarnTag.BorderSizePixel = 0
+	nextWarnTag.Text = "BOSS!"
+	nextWarnTag.TextColor3 = THEME.TextGold
+	nextWarnTag.Font = Enum.Font.GothamBlack
+	nextWarnTag.TextSize = 10
+	nextWarnTag.Visible = false
+	nextWarnTag.ZIndex = 8
+	nextWarnTag.Parent = botBar
+	addCorner(nextWarnTag, 7)
+	addStroke(nextWarnTag, THEME.TextGold, 1.4)
+	UI.nextWarnTag = nextWarnTag
 
 	local autoBtn, autoLbl = makeArcadeBtn(
 		botBar, "TỰ GỌI: TẮT",
@@ -3519,23 +3967,11 @@ function SEC.buildGameUI()
 	addStroke(endChartBox, Color3.fromRGB(64, 72, 118), 1.4)
 	UI.endChartBox = endChartBox
 
-	local contUrl = getMapImageAsset("btn_continue")
-	if contUrl then
-		local cb = Instance.new("ImageButton")
-		cb.Size = UDim2.fromOffset(162, 42)
-		cb.Position = UDim2.fromOffset(18, 232)
-		cb.BackgroundTransparency = 1
-		cb.Image = contUrl
-		cb.ScaleType = Enum.ScaleType.Fit
-		cb.AutoButtonColor = false
-		cb.BorderSizePixel = 0
-		cb.ZIndex = 47
-		cb.Parent = endCard
-		UI.endReplayBtn = cb
-	else
-		UI.endReplayBtn = makeArcadeBtn(endCard, "TIẾP TỤC", UDim2.fromOffset(162, 38), UDim2.fromOffset(18, 234), Color3.fromRGB(64, 198, 86), Color3.fromRGB(28, 136, 52), 10, { TextSize = 12, ZIndex = 47, Depth = 4 })
-	end
-	UI.endHomeBtn   = makeArcadeBtn(endCard, "VỀ SẢNH",       UDim2.fromOffset(162, 38), UDim2.fromOffset(196, 234), Color3.fromRGB(142, 72, 208), Color3.fromRGB(88, 36, 162), 10, { TextSize = 12, ZIndex = 47, Depth = 4 })
+	local rb, rlbl = makeArcadeBtn(endCard, "CHƠI LẠI", UDim2.fromOffset(162, 40), UDim2.fromOffset(18, 233), Color3.fromRGB(42, 168, 238), Color3.fromRGB(18, 92, 196), 10, { TextSize = 14, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 47, Depth = 4 })
+	UI.endReplayBtn = rb
+	UI.endReplayLbl = rlbl
+	UI.endReplayIsImg = false
+	UI.endHomeBtn = makeArcadeBtn(endCard, "THOÁT", UDim2.fromOffset(162, 40), UDim2.fromOffset(196, 233), Color3.fromRGB(224, 58, 66), Color3.fromRGB(158, 24, 34), 10, { TextSize = 14, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 47, Depth = 4 })
 end
 SEC.buildGameUI()
 
@@ -3747,12 +4183,12 @@ local function updateTowerVisual(t)
 		t.LvTag.TextColor3 = Color3.fromRGB(204, 216, 232)
 	elseif t.Level == 3 then
 		t.EvoRing.Visible = true
-		if t.Branch == "Hủy Diệt" then
+		if t.Branch == "Hủy Diệt" or t.Branch == "Chiến Binh" then
 			t.EvoStroke.Color = Color3.fromRGB(224, 82, 58)
 			t.EvoStroke.Thickness = 2.4
 			t.LvTag.TextColor3 = Color3.fromRGB(232, 108, 76)
 			if t.Barrel then t.Barrel.BackgroundColor3 = Color3.fromRGB(224, 96, 56) end
-		elseif t.Branch == "Siêu Tốc" then
+		elseif t.Branch == "Siêu Tốc" or t.Branch == "Bảo Vệ" then
 			t.EvoStroke.Color = THEME.TextCyan
 			t.EvoStroke.Thickness = 2.4
 			t.LvTag.TextColor3 = THEME.TextCyan
@@ -3763,9 +4199,25 @@ local function updateTowerVisual(t)
 		end
 	elseif t.Level >= 4 then
 		t.EvoRing.Visible = true
-		t.EvoStroke.Color = (t.Level >= 6) and Color3.fromRGB(214, 92, 232) or THEME.TextGold
-		t.EvoStroke.Thickness = 2.8
-		t.LvTag.TextColor3 = THEME.TextGold
+		if t.Branch == "Hủy Diệt" then
+			t.EvoRing.BackgroundColor3 = Color3.fromRGB(236, 58, 52)
+			t.EvoRing.BackgroundTransparency = 0.78
+			t.EvoStroke.Color = Color3.fromRGB(242, 74, 62)
+			t.EvoStroke.Thickness = 2.8
+			t.LvTag.TextColor3 = Color3.fromRGB(246, 118, 86)
+			if t.Barrel then t.Barrel.BackgroundColor3 = Color3.fromRGB(224, 82, 52) end
+		elseif t.Branch == "Siêu Tốc" then
+			t.EvoRing.BackgroundColor3 = Color3.fromRGB(52, 214, 242)
+			t.EvoRing.BackgroundTransparency = 0.78
+			t.EvoStroke.Color = THEME.TextCyan
+			t.EvoStroke.Thickness = 2.8
+			t.LvTag.TextColor3 = THEME.TextCyan
+			if t.Barrel then t.Barrel.BackgroundColor3 = Color3.fromRGB(82, 214, 242) end
+		else
+			t.EvoStroke.Color = (t.Level >= 6) and Color3.fromRGB(214, 92, 232) or THEME.TextGold
+			t.EvoStroke.Thickness = 2.8
+			t.LvTag.TextColor3 = THEME.TextGold
+		end
 		if not t.CrownDot then
 			local cr = Instance.new("Frame")
 			cr.Size = UDim2.fromOffset(8, 8)
@@ -3781,21 +4233,130 @@ local function updateTowerVisual(t)
 		end
 		t.CrownDot.BackgroundColor3 = (t.Level >= 6) and Color3.fromRGB(214, 92, 232) or THEME.TextGold
 	end
+	-- Bien hinh ngoai hinh rieng cho tung loai thap khi dat Cap 3+
+	if t.Level >= 3 and not t.EvoModelAdded and t.Turret and t.Turret.Parent then
+		t.EvoModelAdded = true
+		local id = t.Def.Id
+		if id == "cannon" and t.Barrel then
+			-- Dai Bac len nong doi 2 ong song song
+			t.Barrel.Size = UDim2.fromScale(0.96, 0.34)
+			t.Barrel.Position = UDim2.fromScale(0.55, 0.30)
+			local b2 = t.Barrel:Clone()
+			b2.Position = UDim2.fromScale(0.55, 0.70)
+			b2.Parent = t.Turret
+		elseif id == "archer" then
+			-- Cung Thu len canh cung vang kep (ban 2 mui ten)
+			local wing = Instance.new("Frame")
+			wing.Size = UDim2.fromScale(0.30, 1.38)
+			wing.Position = UDim2.fromScale(0.76, 0.5)
+			wing.AnchorPoint = Vector2.new(0.5, 0.5)
+			wing.BackgroundColor3 = Color3.fromRGB(252, 214, 78)
+			wing.BorderSizePixel = 0
+			wing.ZIndex = 16
+			wing.Parent = t.Turret
+			addCorner(wing, 6)
+			addStroke(wing, THEME.Outline, 1.2)
+		elseif id == "sniper" and t.Barrel then
+			-- Ban Tia them tia ngam laser do keo dai tu dau nong
+			local sight = Instance.new("Frame")
+			sight.Size = UDim2.fromScale(0.95, 0.22)
+			sight.Position = UDim2.fromScale(1.0, 0.5)
+			sight.AnchorPoint = Vector2.new(0, 0.5)
+			sight.BackgroundColor3 = Color3.fromRGB(255, 58, 58)
+			sight.BackgroundTransparency = 0.32
+			sight.BorderSizePixel = 0
+			sight.ZIndex = 15
+			sight.Parent = t.Barrel
+			addCorner(sight, 99)
+		elseif id == "tesla" then
+			-- Loi Dien them vong plasma phat sang tren dinh
+			local orb = Instance.new("Frame")
+			orb.Size = UDim2.fromScale(0.86, 0.86)
+			orb.Position = UDim2.fromScale(0.5, 0.5)
+			orb.AnchorPoint = Vector2.new(0.5, 0.5)
+			orb.BackgroundTransparency = 1
+			orb.ZIndex = 17
+			orb.Parent = t.Turret
+			addCorner(orb, 99)
+			addStroke(orb, Color3.fromRGB(112, 242, 255), 2.0)
+		else
+			-- Cac thap khac nhan vien vang/nang luong tinh hoa o thap phao
+			local trim = Instance.new("Frame")
+			trim.Size = UDim2.fromScale(0.82, 0.82)
+			trim.Position = UDim2.fromScale(0.5, 0.5)
+			trim.AnchorPoint = Vector2.new(0.5, 0.5)
+			trim.BackgroundTransparency = 1
+			trim.ZIndex = 17
+			trim.Parent = t.Turret
+			addCorner(trim, 99)
+			addStroke(trim, Color3.fromRGB(255, 224, 112), 1.5)
+		end
+	end
 end
 
-local function spawnExplosionRing(x, y, radius, col)
+function FN.refreshAllBuffHalos()
+	for _, t in ipairs(TD.towers) do
+		if t.Def.Kind ~= "Buff" and t.Node and t.Node.Parent then
+			local buffModeFound = nil
+			for _, ob in ipairs(TD.towers) do
+				if ob.Def.Kind == "Buff" and math.sqrt((ob.X - t.X)^2 + (ob.Y - t.Y)^2) <= ob.Range then
+					buffModeFound = ob.BuffMode or "dmg"
+					break
+				end
+			end
+			if buffModeFound then
+				if not (t.BuffHalo and t.BuffHalo.Parent) then
+					local h = Instance.new("Frame")
+					h.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
+					h.Position = UDim2.fromScale(0.5, 0.5)
+					h.AnchorPoint = Vector2.new(0.5, 0.5)
+					h.BackgroundTransparency = 1
+					h.ZIndex = 10
+					h.Parent = t.Node
+					addCorner(h, 99)
+					t.BuffHaloStroke = addStroke(h, THEME.TextGold, 1.8)
+					t.BuffHalo = h
+				end
+				t.BuffHalo.Visible = true
+				if t.BuffHaloStroke then
+					t.BuffHaloStroke.Color = (buffModeFound == "range") and THEME.TextCyan or THEME.TextGold
+				end
+			elseif t.BuffHalo and t.BuffHalo.Parent then
+				t.BuffHalo.Visible = false
+			end
+		end
+	end
+end
+
+function FN.spawnExplosionRing(x, y, radius, col)
 	if (saveState.LowFx and radius < 40) or not canSpawnFx(radius >= 40) then return end
 	local ring = Instance.new("Frame")
 	ring.Size = UDim2.fromOffset(10, 10)
 	ring.Position = UDim2.fromOffset(x, y)
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
 	ring.BackgroundColor3 = col
-	ring.BackgroundTransparency = 0.42
+	ring.BackgroundTransparency = 0.52
 	ring.BorderSizePixel = 0
 	ring.ZIndex = 24
 	ring.Parent = UI.fxLayer
 	addCorner(ring, 999)
-	local tw = TweenService:Create(ring, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	local st = addStroke(ring, lightenCol(col, 0.45), (radius >= 45) and 2.6 or 1.8)
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(0.55, 0.55)
+	flash.Position = UDim2.fromScale(0.5, 0.5)
+	flash.AnchorPoint = Vector2.new(0.5, 0.5)
+	flash.BackgroundColor3 = Color3.fromRGB(255, 252, 232)
+	flash.BackgroundTransparency = 0.15
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 25
+	flash.Parent = ring
+	addCorner(flash, 999)
+	TweenService:Create(flash, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0.95, 0.95)
+	}):Play()
+	TweenService:Create(st, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 1 }):Play()
+	local tw = TweenService:Create(ring, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = UDim2.fromOffset(radius * 2, radius * 2),
 		BackgroundTransparency = 1
 	})
@@ -3803,21 +4364,92 @@ local function spawnExplosionRing(x, y, radius, col)
 	tw.Completed:Connect(function() releaseFx(ring) end)
 end
 
-local function spawnBeamLine(x1, y1, x2, y2, col, thick, dur)
+function FN.spawnMuzzleFlash(x, y, col, sz)
+	if saveState.LowFx or not canSpawnFx(false) then return end
+	local s = sz or 12
+	local mf = Instance.new("Frame")
+	mf.Size = UDim2.fromOffset(s, s)
+	mf.Position = UDim2.fromOffset(x, y)
+	mf.AnchorPoint = Vector2.new(0.5, 0.5)
+	mf.Rotation = math.random(0, 89)
+	mf.BackgroundColor3 = lightenCol(col, 0.35)
+	mf.BackgroundTransparency = 0.12
+	mf.BorderSizePixel = 0
+	mf.ZIndex = 25
+	mf.Parent = UI.fxLayer
+	addCorner(mf, 3)
+	local core = Instance.new("Frame")
+	core.Size = UDim2.fromScale(0.52, 0.52)
+	core.Position = UDim2.fromScale(0.5, 0.5)
+	core.AnchorPoint = Vector2.new(0.5, 0.5)
+	core.BackgroundColor3 = Color3.fromRGB(255, 255, 240)
+	core.BorderSizePixel = 0
+	core.ZIndex = 26
+	core.Parent = mf
+	addCorner(core, 99)
+	local tw = TweenService:Create(mf, TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(s * 1.7, s * 1.7),
+		BackgroundTransparency = 1
+	})
+	tw:Play()
+	tw.Completed:Connect(function() releaseFx(mf) end)
+end
+
+function FN.spawnHitSparks(x, y, col, count)
+	if saveState.LowFx then return end
+	local n = count or 3
+	for _ = 1, n do
+		if not canSpawnFx(false) then break end
+		local sp = Instance.new("Frame")
+		sp.Size = UDim2.fromOffset(5, 5)
+		sp.Position = UDim2.fromOffset(x, y)
+		sp.AnchorPoint = Vector2.new(0.5, 0.5)
+		sp.Rotation = 45
+		sp.BackgroundColor3 = lightenCol(col, 0.35)
+		sp.BorderSizePixel = 0
+		sp.ZIndex = 26
+		sp.Parent = UI.fxLayer
+		addCorner(sp, 2)
+		local a = math.rad(math.random(0, 359))
+		local d = math.random(10, 22)
+		local tw = TweenService:Create(sp, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(x + math.cos(a) * d, y + math.sin(a) * d),
+			Size = UDim2.fromOffset(1, 1),
+			BackgroundTransparency = 1
+		})
+		tw:Play()
+		tw.Completed:Connect(function() releaseFx(sp) end)
+	end
+end
+
+function FN.spawnBeamLine(x1, y1, x2, y2, col, thick, dur)
 	local dx, dy = x2 - x1, y2 - y1
 	local len = math.sqrt(dx * dx + dy * dy)
 	if len < 2 then return end
+	local th = thick or 4
 	local beam = Instance.new("Frame")
-	beam.Size = UDim2.fromOffset(len, thick or 4)
+	beam.Size = UDim2.fromOffset(len, th + 2)
 	beam.Position = UDim2.fromOffset((x1 + x2) * 0.5, (y1 + y2) * 0.5)
 	beam.AnchorPoint = Vector2.new(0.5, 0.5)
 	beam.Rotation = math.deg(math.atan2(dy, dx))
 	beam.BackgroundColor3 = col
+	beam.BackgroundTransparency = 0.22
 	beam.BorderSizePixel = 0
 	beam.ZIndex = 25
 	beam.Parent = UI.fxLayer
 	addCorner(beam, 99)
-	local tw = TweenService:Create(beam, TweenInfo.new(dur or 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	local core = Instance.new("Frame")
+	core.Size = UDim2.new(1, 0, 0, math.max(1, math.floor(th * 0.5)))
+	core.Position = UDim2.fromScale(0.5, 0.5)
+	core.AnchorPoint = Vector2.new(0.5, 0.5)
+	core.BackgroundColor3 = Color3.fromRGB(255, 252, 240)
+	core.BorderSizePixel = 0
+	core.ZIndex = 26
+	core.Parent = beam
+	addCorner(core, 99)
+	local d = dur or 0.16
+	TweenService:Create(core, TweenInfo.new(d, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	local tw = TweenService:Create(beam, TweenInfo.new(d, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(len, 1)
 	})
@@ -3825,7 +4457,89 @@ local function spawnBeamLine(x1, y1, x2, y2, col, thick, dur)
 	tw.Completed:Connect(function() if beam.Parent then beam:Destroy() end end)
 end
 
-local function spawnDeathParticles(x, y, col)
+function FN.spawnLightningBolt(x1, y1, x2, y2, col)
+	local dx, dy = x2 - x1, y2 - y1
+	local dist = math.sqrt(dx * dx + dy * dy)
+	if dist < 4 then return end
+	if saveState.LowFx then
+		FN.spawnBeamLine(x1, y1, x2, y2, col, 3.5, 0.16)
+		return
+	end
+	local segs = math.clamp(math.floor(dist / 26), 2, 4)
+	local nx, ny = -dy / dist, dx / dist
+	local px, py = x1, y1
+	for i = 1, segs do
+		local tFrac = i / segs
+		local jitter = (i < segs) and math.random(-9, 9) or 0
+		local qx = x1 + dx * tFrac + nx * jitter
+		local qy = y1 + dy * tFrac + ny * jitter
+		FN.spawnBeamLine(px, py, qx, qy, col, 3.2, 0.18)
+		px, py = qx, qy
+	end
+end
+
+function FN.spawnStormCloud(t)
+	TD.stormClouds = TD.stormClouds or {}
+	-- Gioi han 6 dam may hien thi/thap de giu FPS muot tren dien thoai; vuot 6 se cong don +20% ST cho cac may hien co
+	local ownClouds = {}
+	for _, cl in ipairs(TD.stormClouds) do
+		if cl.Tower == t then table.insert(ownClouds, cl) end
+	end
+	if #ownClouds >= 6 then
+		for _, cl in ipairs(ownClouds) do
+			cl.PowerMult = (cl.PowerMult or 1) + 0.20
+			if cl.Node and cl.Node.Parent then
+				cl.Node.BackgroundColor3 = Color3.fromRGB(96, 46, 156)
+				local st = cl.Node:FindFirstChildOfClass("UIStroke")
+				if st then st.Color = THEME.TextGold st.Thickness = 2.0 end
+				for _, ch in ipairs(cl.Node:GetChildren()) do
+					if ch:IsA("Frame") then
+						ch.BackgroundColor3 = (ch.ZIndex == 24) and THEME.TextGold or Color3.fromRGB(128, 66, 198)
+					end
+				end
+			end
+		end
+		spawnFloatingText(t.X, t.Y - 16, "MÂY SÉT +20%!", THEME.TextGold)
+		return
+	end
+	local cloud = Instance.new("Frame")
+	cloud.Size = UDim2.fromOffset(34, 18)
+	cloud.Position = UDim2.fromOffset(t.X, t.Y - 22)
+	cloud.AnchorPoint = Vector2.new(0.5, 0.5)
+	cloud.BackgroundColor3 = Color3.fromRGB(48, 56, 88)
+	cloud.BorderSizePixel = 0
+	cloud.ZIndex = 23
+	cloud.Parent = UI.fxLayer
+	addCorner(cloud, 99)
+	addStroke(cloud, Color3.fromRGB(108, 232, 255), 1.6)
+	for _, pf in ipairs({{0.26, 0.22, 16, 14}, {0.54, 0.08, 18, 16}, {0.78, 0.28, 14, 12}}) do
+		local puff = Instance.new("Frame")
+		puff.Size = UDim2.fromOffset(pf[3], pf[4])
+		puff.Position = UDim2.fromScale(pf[1], pf[2])
+		puff.AnchorPoint = Vector2.new(0.5, 0.5)
+		puff.BackgroundColor3 = Color3.fromRGB(64, 76, 118)
+		puff.BorderSizePixel = 0
+		puff.ZIndex = 23
+		puff.Parent = cloud
+		addCorner(puff, 99)
+	end
+	local spark = Instance.new("Frame")
+	spark.Size = UDim2.fromOffset(10, 4)
+	spark.Position = UDim2.fromScale(0.5, 0.84)
+	spark.AnchorPoint = Vector2.new(0.5, 0.5)
+	spark.BackgroundColor3 = Color3.fromRGB(142, 246, 255)
+	spark.BorderSizePixel = 0
+	spark.ZIndex = 24
+	spark.Parent = cloud
+	addCorner(spark, 99)
+	table.insert(TD.stormClouds, {
+		Tower = t, X = t.X, Y = t.Y - 22, StrikeCd = 0.25, PowerMult = 1.0, Node = cloud
+	})
+	FN.spawnExplosionRing(t.X, t.Y - 18, 22, THEME.TextCyan)
+	spawnFloatingText(t.X, t.Y - 18, "TRIỆU HỒI MÂY SÉT!", THEME.TextCyan)
+end
+
+function FN.spawnDeathParticles(x, y, col)
 	if saveState.LowFx then return end
 	for _ = 1, 5 do
 		local p = Instance.new("Frame")
@@ -3861,6 +4575,7 @@ local function positionPopupNear(popup, cx, cy, pw, ph)
 end
 
 local function closeBoardPopups()
+	if TD.selectedTower then TD.selectedTower.PendingMulti = nil end
 	TD.pendingCell = nil
 	TD.selectedTower = nil
 	TD.previewTowerIdx = nil
@@ -3910,12 +4625,40 @@ local function updateHUD()
 	UI.livesLbl.Text = tostring(curL) .. "/" .. tostring(maxL)
 	if UI.livesBarFill then UI.livesBarFill.Size = UDim2.fromScale(math.clamp(curL / maxL, 0, 1), 1) end
 	UI.goldLbl.Text  = formatNum(TD.gold)
-	UI.waveLbl.Text  = TD.map.Endless and ('<font color="#F0D23C">Đợt ' .. tostring(TD.wave) .. '</font><font color="#E2E8F4"> ∞</font>') or ('<font color="#F0D23C">Đợt ' .. tostring(TD.wave) .. '</font><font color="#E2E8F4">/' .. tostring(TD.map.Waves) .. '</font>')
+	local bestEnd = saveState.BestWave and saveState.BestWave.endless or 0
+	UI.waveLbl.Text  = TD.map.Endless and ('<font color="#F0D23C">Đợt ' .. tostring(TD.wave) .. '</font><font color="#9ED8F8"> (KL:' .. tostring(math.max(bestEnd, TD.wave)) .. ')</font>') or ('<font color="#F0D23C">Đợt ' .. tostring(TD.wave) .. '</font><font color="#E2E8F4">/' .. tostring(TD.map.Waves) .. '</font>')
 	if UI.spdIsImg then
 		local su = getMapImageAsset("spd_x" .. tostring(TD.speedMult))
 		if su then UI.spdBtn.Image = su end
 	else
 		UI.spdLbl.Text = tostring(TD.speedMult) .. "x"
+	end
+	for _, tw in ipairs(TD.towers) do
+		if tw.Node and tw.Node.Parent then
+			local cNeed = (tw.Level >= 3) and (260 + (tw.Level - 2) * 210) or math.floor(tw.Def.UpgradeCost * tw.Level)
+			local canUp = (TD.gold >= cNeed)
+			if canUp then
+				if not (tw.UpReadyTag and tw.UpReadyTag.Parent) then
+					local ur = Instance.new("TextLabel")
+					ur.Size = UDim2.fromOffset(12, 12)
+					ur.Position = UDim2.new(1, -12, 0, 0)
+					ur.BackgroundColor3 = Color3.fromRGB(36, 198, 86)
+					ur.BorderSizePixel = 0
+					ur.Text = "^"
+					ur.TextColor3 = Color3.fromRGB(255, 255, 255)
+					ur.Font = THEME.FontHead
+					ur.TextSize = 10
+					ur.ZIndex = 17
+					ur.Parent = tw.Node
+					addCorner(ur, 99)
+					addStroke(ur, THEME.Outline, 1.0)
+					tw.UpReadyTag = ur
+				end
+				tw.UpReadyTag.Visible = true
+			elseif tw.UpReadyTag and tw.UpReadyTag.Parent then
+				tw.UpReadyTag.Visible = false
+			end
+		end
 	end
 
 	if TD.pendingCell then
@@ -3923,7 +4666,7 @@ local function updateHUD()
 		UI.tileMarker.Visible = true
 		UI.tileMarker.Position = UDim2.fromOffset(cx, cy)
 		UI.buildPopup.Visible = true
-		positionPopupNear(UI.buildPopup, cx, cy, 430, 86)
+		positionPopupNear(UI.buildPopup, cx, cy, 312, 148)
 		for idx, pb in ipairs(popupBuildBtns) do
 			local afford = (TD.gold >= pb.Def.Cost)
 			local isPrev = (TD.previewTowerIdx == idx)
@@ -3947,12 +4690,18 @@ local function updateHUD()
 
 	if TD.selectedTower then
 		local t = TD.selectedTower
-		local upCost = (t.Level >= 3) and (320 + (t.Level - 2) * 260) or math.floor(t.Def.UpgradeCost * t.Level)
+		local upCost = (t.Level >= 3) and (260 + (t.Level - 2) * 210) or math.floor(t.Def.UpgradeCost * t.Level)
 		local sellVal = math.floor(t.Invested * 0.7)
 		UI.upgradePopup.Visible = true
-		positionPopupNear(UI.upgradePopup, t.X, t.Y, 266, 124)
+		positionPopupNear(UI.upgradePopup, t.X, t.Y, 266, 126)
 		local brTxt = t.Branch and (" • " .. t.Branch) or ""
-		UI.upTitle.Text = string.format("%s • Cấp %d%s", t.Def.Name, t.Level, brTxt)
+		local extraTxt = ""
+		if t.Def.Kind == "Lightning" and (t.Level or 1) >= 4 then
+			extraTxt = string.format(" • Mây %d/10", t.StormShots or 0)
+		elseif t.Def.Kind ~= "Buff" then
+			extraTxt = " • Đã gây: " .. formatNum(math.floor(t.TotalDmg or 0))
+		end
+		UI.upTitle.Text = string.format("%s • C%d%s%s", t.Def.Name, t.Level, brTxt, extraTxt)
 		local isEvoChoice = (t.Level == 3 and not t.Branch)
 		if t.Def.Kind == "Buff" then
 			local isRng = (t.BuffMode == "range")
@@ -3961,14 +4710,14 @@ local function updateHUD()
 				and string.format("Buff Tầm: +%d%% • Phủ: %d", curPct, math.floor(t.Range))
 				or string.format("Buff ST: +%d%% • Tốc +%d%% • Phủ: %d", curPct, math.floor((t.BuffRate or 0.20)*100), math.floor(t.Range))
 			if isEvoChoice then
-				UI.upPreview.Text = "Hủy Diệt: Buff +14% | Siêu Tốc: Phủ +25% & Tốc +10%"
+				UI.upPreview.Text = "Hủy Diệt: Buff +10% | Siêu Tốc: Phủ +16% & Tốc +8%"
 			elseif t.Level < 3 then
-				local nPct = curPct + 8
-				local nRng = math.floor(t.Range * 1.12)
+				local nPct = curPct + 6
+				local nRng = math.floor(t.Range * 1.08)
 				UI.upPreview.Text = string.format("Nâng: %s +%d%%→+%d%% | Phủ: %d→%d", isRng and "Tầm" or "ST", curPct, nPct, math.floor(t.Range), nRng)
 			else
-				local nPct = math.min(85, curPct + 5)
-				local nRng = math.min(240, math.floor(t.Range + 4))
+				local nPct = math.min(65, curPct + 4)
+				local nRng = math.min(230, math.floor(t.Range + 3))
 				UI.upPreview.Text = string.format("Cường hóa: +%d%%→+%d%% | Phủ: %d→%d", curPct, nPct, math.floor(t.Range), nRng)
 			end
 		else
@@ -3976,41 +4725,83 @@ local function updateHUD()
 			if getTowerBuffMults then bD, bR, bRg = getTowerBuffMults(t) end
 			local curD = math.floor(t.Damage * bD)
 			local curRg = math.floor(t.Range * bRg)
-			UI.upStats.Text = string.format("ST: %d • Tầm: %d • Tốc: %.2fs", curD, curRg, t.FireRate * bR)
+			local effRate = math.max(0.08, t.FireRate * bR)
+			local beamMult = (t.Def.Kind == "Laser") and ((t.Level >= 5 and t.Branch == "Siêu Tốc") and 4 or ((t.Level >= 5) and 3 or ((t.Level >= 4) and 2 or 1))) or ((t.Def.Kind == "Arrow" and t.Level >= 3) and 1.65 or 1)
+			local curDps = math.floor((curD * beamMult) / effRate + 0.5)
+			UI.upStats.Text = string.format("ST: %d • Tầm: %d • %.2fs • %d/s", curD, curRg, effRate, curDps)
 			if isEvoChoice then
-				local dA = math.floor(t.Damage * 1.85)
-				local rB = math.floor(t.Range * 1.25)
-				local fB = math.max(0.18, t.FireRate * 0.65)
-				UI.upPreview.Text = string.format("Hủy Diệt: ST→%d | Siêu Tốc: Tầm→%d, Tốc→%.2fs", dA, rB, fB)
+				if t.Def.Kind == "Barracks" then
+					UI.upPreview.Text = "+1 Lính (3) • Chiến Binh: Chém lan | Bảo Vệ: Phản ST 35%"
+				else
+					local dA = math.floor(t.Damage * 1.50)
+					local rB = math.floor(t.Range * 1.16)
+					local fB = math.max(0.14, t.FireRate * 0.74)
+					UI.upPreview.Text = string.format("Hủy Diệt: ST→%d | Siêu Tốc: Tầm→%d, Tốc→%.2fs", dA, rB, fB)
+				end
 			elseif t.Level < 3 then
-				local nD = math.floor(t.Damage * 1.52)
-				local nRg = math.floor(t.Range * 1.12)
-				local nFr = math.max(0.25, t.FireRate * 0.88)
+				local nD = math.floor(t.Damage * 1.35)
+				local nRg = math.floor(t.Range * 1.08)
+				local nFr = math.max((t.Def.FireRate <= 0.15) and 0.08 or 0.16, t.FireRate * 0.92)
 				UI.upPreview.Text = string.format("Nâng: ST %d→%d | Tầm %d→%d | Tốc %.2f→%.2fs", math.floor(t.Damage), nD, math.floor(t.Range), nRg, t.FireRate, nFr)
 			else
-				local nD = math.floor(t.Damage * 1.25)
-				local nRg = math.min(240, math.floor(t.Range + 4))
+				local nD = math.floor(t.Damage * 1.18)
+				local nRg = math.min(230, math.floor(t.Range + 3))
 				UI.upPreview.Text = string.format("Cường hóa: ST %d→%d | Tầm %d→%d", math.floor(t.Damage), nD, math.floor(t.Range), nRg)
 			end
 		end
 		if isEvoChoice then
 			UI.upgBtn.Visible = false
+			if UI.upg5Btn then UI.upg5Btn.Visible = false end
+			if UI.upg10Btn then UI.upg10Btn.Visible = false end
 			UI.evoABtn.Visible = true
 			UI.evoBBtn.Visible = true
-			UI.evoALbl.Text = "HỦY DIỆT (" .. formatNum(upCost) .. "V)"
-			UI.evoBLbl.Text = "SIÊU TỐC (" .. formatNum(upCost) .. "V)"
+			local pSteps = (t.PendingMulti and t.PendingMulti > 1) and t.PendingMulti or 1
+			local showEvoCost = (pSteps > 1) and FN.getMultiUpgradeCost(t, pSteps) or upCost
+			local canEvo = (TD.gold >= showEvoCost)
+			FN.setBtnAfford(UI.evoABtn, UI.evoAFace, canEvo)
+			FN.setBtnAfford(UI.evoBBtn, UI.evoBFace, canEvo)
+			local stepTag = (pSteps > 1) and (" +" .. tostring(pSteps)) or ""
+			if t.Def.Kind == "Barracks" then
+				UI.evoALbl.Text = "CHIẾN BINH" .. stepTag .. " (" .. formatNum(showEvoCost) .. "V)"
+				UI.evoBLbl.Text = "BẢO VỆ" .. stepTag .. " (" .. formatNum(showEvoCost) .. "V)"
+			else
+				UI.evoALbl.Text = "HỦY DIỆT" .. stepTag .. " (" .. formatNum(showEvoCost) .. "V)"
+				UI.evoBLbl.Text = "SIÊU TỐC" .. stepTag .. " (" .. formatNum(showEvoCost) .. "V)"
+			end
 		else
 			UI.upgBtn.Visible = true
 			UI.evoABtn.Visible = false
 			UI.evoBBtn.Visible = false
-			UI.upgLbl.Text = (t.Level < 3) and ("NÂNG CẤP C" .. tostring(t.Level + 1) .. " (" .. formatNum(upCost) .. "V)") or ("CƯỜNG HÓA C" .. tostring(t.Level + 1) .. " (" .. formatNum(upCost) .. "V)")
+			local cost5 = FN.getMultiUpgradeCost(t, 5)
+			local cost10 = FN.getMultiUpgradeCost(t, 10)
+			if UI.upg5Btn and UI.upg10Btn then
+				UI.upg5Btn.Visible = true
+				UI.upg10Btn.Visible = true
+				UI.upgBtn.Size = UDim2.fromOffset(80, 28)
+				UI.upgLbl.Text = "x1 (" .. formatNum(upCost) .. "V)"
+				UI.upg5Lbl.Text = "x5 (" .. formatNum(cost5) .. "V)"
+				UI.upg10Lbl.Text = "x10 (" .. formatNum(cost10) .. "V)"
+				FN.setBtnAfford(UI.upgBtn, UI.upgFace, TD.gold >= upCost)
+				FN.setBtnAfford(UI.upg5Btn, UI.upg5Face, TD.gold >= cost5)
+				FN.setBtnAfford(UI.upg10Btn, UI.upg10Face, TD.gold >= cost10)
+			else
+				UI.upgBtn.Size = UDim2.fromOffset(250, 28)
+				UI.upgLbl.Text = "NÂNG C" .. tostring(t.Level + 1) .. " (" .. formatNum(upCost) .. "V)"
+				FN.setBtnAfford(UI.upgBtn, UI.upgFace, TD.gold >= upCost)
+			end
 		end
 		if t.Def.Kind == "Buff" then
 			UI.targetLbl.Text = (t.BuffMode == "range") and "Chế độ: Buff Tầm" or "Chế độ: Buff Sức Mạnh"
+		elseif t.Def.Kind == "Barracks" then
+			local aliveCnt = 0
+			if t.Soldiers then for _, s in ipairs(t.Soldiers) do if s.Alive then aliveCnt += 1 end end end
+			local totS = t.Soldiers and #t.Soldiers or 2
+			UI.targetLbl.Text = "Lính: " .. tostring(aliveCnt) .. "/" .. tostring(totS)
 		else
 			local mNames = { First = "Xa nhất", Strong = "Máu cao", Weak = "Máu thấp" }
 			UI.targetLbl.Text = "Mục tiêu: " .. (mNames[t.TargetMode or "First"] or "Xa nhất")
 		end
+		if UI.rallyBtn then UI.rallyBtn.Visible = (t.Def.Kind == "Barracks") end
 		UI.sellLbl.Text = "BÁN (+" .. sellVal .. "V)"
 		UI.rangeRing.Visible = true
 		UI.rangeRing.Position = UDim2.fromOffset(t.X, t.Y)
@@ -4021,7 +4812,11 @@ local function updateHUD()
 		
 	else
 		UI.upgradePopup.Visible = false
-		if not (TD.pendingCell and TD.previewTowerIdx) then
+		if TD.rallyTower then
+			UI.rangeRing.Visible = true
+			UI.rangeRing.Position = UDim2.fromOffset(TD.rallyTower.X, TD.rallyTower.Y)
+			UI.rangeRing.Size = UDim2.fromOffset(TD.rallyTower.Range * 2, TD.rallyTower.Range * 2)
+		elseif not (TD.pendingCell and TD.previewTowerIdx) then
 			UI.rangeRing.Visible = false
 		end
 		if TD.pendingCell then
@@ -4068,6 +4863,27 @@ local function updateHUD()
 		end
 	end
 
+	if UI.nextWarnTag then
+		local nxtW = (TD.wave or 0) + 1
+		if TD.active and not TD.over and (TD.map.Endless or nxtW <= TD.map.Waves) then
+			local isNxtBoss = (TD.map.BossArena or (TD.map.Endless and nxtW % 3 == 0) or (not TD.map.Endless and (nxtW % 5 == 0 or nxtW == TD.map.Waves)))
+			if isNxtBoss then
+				UI.nextWarnTag.Visible = true
+				UI.nextWarnTag.Text = "ĐỢT BOSS!"
+				UI.nextWarnTag.BackgroundColor3 = Color3.fromRGB(186, 38, 52)
+				UI.nextWarnTag.TextColor3 = THEME.TextGold
+			elseif nxtW >= 6 then
+				UI.nextWarnTag.Visible = true
+				UI.nextWarnTag.Text = "TINH ANH"
+				UI.nextWarnTag.BackgroundColor3 = Color3.fromRGB(118, 42, 178)
+				UI.nextWarnTag.TextColor3 = Color3.fromRGB(238, 224, 255)
+			else
+				UI.nextWarnTag.Visible = false
+			end
+		else
+			UI.nextWarnTag.Visible = false
+		end
+	end
 	if TD.waveSpawning or #TD.enemies > 0 then
 		UI.waveBtnLbl.Text = "ĐANG CHIẾN..."
 	elseif (not TD.map.Endless) and TD.wave >= TD.map.Waves then
@@ -4085,6 +4901,8 @@ local function clearMatchLayers(asyncMode)
 	TD.towers = {}
 	TD.enemies = {}
 	TD.projectiles = {}
+	TD.stormClouds = {}
+	TD.drops = {}
 	TD.obstacles = {}
 	TD.traps = {}
 	TD.fxCount = 0
@@ -4106,6 +4924,7 @@ local function clearMatchLayers(asyncMode)
 end
 
 local function finishMatch(won)
+	if saveState.SavedMatch ~= nil then saveState.SavedMatch = nil end
 	TD.over = true
 	TD.active = false
 	local mid = TD.map.Id
@@ -4131,8 +4950,10 @@ local function finishMatch(won)
 			earnedStageStars = 3
 			starNote = "3/3 Sao (Toàn thắng không lọt quái!)"
 		end
-		if earnedStageStars > (saveState.StageStars[stKey] or 0) then
-			saveState.StageStars[stKey] = earnedStageStars
+		local diffStKey = stKey .. "_" .. tostring(saveState.Difficulty or "easy")
+		if earnedStageStars > FN.getStageStar(mid, TD.stage or 1, saveState.Difficulty) then
+			saveState.StageStars[diffStKey] = earnedStageStars
+			if saveState.Difficulty == "easy" then saveState.StageStars[stKey] = nil end
 		end
 		if earnedStageStars > (saveState.MapStars[mid] or 0) then
 			saveState.MapStars[mid] = earnedStageStars
@@ -4143,26 +4964,28 @@ local function finishMatch(won)
 		if nextDiffLv > (saveState.StageDiffUnlocked[stKey] or 1) then
 			saveState.StageDiffUnlocked[stKey] = nextDiffLv
 		end
-		-- Thuong Sao ky nang cong them + Thuong Vuot Lan Dau (First Clear) + Thuong Tron 3 Sao
-		matchStars = math.floor((10 + (TD.stage or 1) * 3 + earnedStageStars * 4) * diffMult + 0.5)
+		-- Can bang thuong theo Do Kho (De/BT/Kho), so Ai (1..7) va cap ban do
+		local mapTier = (mid == "heroic_boss") and 4 or ((mid == "citadel") and 3 or ((mid == "desert") and 2 or 1))
+		local stNum = TD.stage or 1
+		matchStars = math.floor((12 + stNum * 5 + (mapTier - 1) * 8 + earnedStageStars * 5) * diffMult + 0.5)
 		if not TD.map.Endless then
 			local fcKey = stKey .. "_" .. tostring(saveState.Difficulty)
 			if not saveState.FirstCleared[fcKey] then
 				saveState.FirstCleared[fcKey] = true
-				local fcBonus = (saveState.Difficulty == "hard") and 40 or ((saveState.Difficulty == "normal") and 25 or 15)
+				local fcBase = (saveState.Difficulty == "hard") and 80 or ((saveState.Difficulty == "normal") and 45 or 20)
+				local fcBonus = fcBase + (stNum - 1) * 5 + (mapTier - 1) * 6
 				matchStars += fcBonus
-				starNote = starNote .. " | Lần đầu +" .. tostring(fcBonus) .. "★"
+				starNote = starNote .. " | Lần đầu +" .. tostring(fcBonus) .. "V"
 			end
 			if earnedStageStars == 3 and not saveState.Perfect3Star[fcKey] then
 				saveState.Perfect3Star[fcKey] = true
-				local p3Bonus = (saveState.Difficulty == "hard") and 30 or ((saveState.Difficulty == "normal") and 20 or 15)
+				local p3Bonus = (saveState.Difficulty == "hard") and 60 or ((saveState.Difficulty == "normal") and 35 or 15)
 				matchStars += p3Bonus
 				saveState.Bag.goldbag = (saveState.Bag.goldbag or 0) + 1
-				starNote = starNote .. " | Trọn 3★ +" .. tostring(p3Bonus) .. "★ & +1 Túi Vàng"
+				starNote = starNote .. " | Trọn 3★ +" .. tostring(p3Bonus) .. "V & +1 Túi Vàng"
 			end
 		end
 		saveState.Stars += matchStars
-		playSfx("victory", 1.25)
 		TD.shakeTime = 0.16
 		if (not TD.map.Endless) and (TD.stage or 1) < 7 then
 			local nextSt = (TD.stage or 1) + 1
@@ -4180,17 +5003,23 @@ local function finishMatch(won)
 		end
 		matchStars = math.max(2, math.floor(TD.wave * 2 * diffMult + 0.5))
 		saveState.Stars += matchStars
-		starNote = "Thưởng nỗ lực: +" .. tostring(matchStars) .. " Sao"
+		starNote = "Thưởng nỗ lực: +" .. tostring(matchStars) .. " Vàng"
 	end
 	saveData()
 	UI.endTitle.Text = won and (TD.map.Endless and "CHIẾN THẮNG!" or ("VƯỢT ẢI " .. tostring(TD.stage or 1) .. "/7!")) or "THẤT THỦ!"
+	if UI.endReplayIsImg and UI.endReplayBtn then
+		local uPick = won and (getMapImageAsset("btn_continue") or getMapImageAsset("btn_replay")) or (getMapImageAsset("btn_replay") or getMapImageAsset("btn_continue"))
+		if uPick then UI.endReplayBtn.Image = uPick end
+	elseif UI.endReplayLbl then
+		UI.endReplayLbl.Text = won and "TIẾP TỤC" or "CHƠI LẠI"
+	end
 	UI.endTitle.TextColor3 = won and THEME.TextGold or THEME.TextRed
 	UI.endStroke.Color = won and THEME.TextGold or THEME.TextRed
 	local mvpName, mvpDmg = "Chưa có", 0
 	for k, v in pairs(TD.dmgByTower) do if v > mvpDmg then mvpDmg = math.floor(v) mvpName = k end end
 	local dfName = getDiffDef(saveState.Difficulty).Name
 	local stTag = TD.map.Endless and "" or (" • Ải " .. tostring(TD.stage or 1) .. "/7")
-	UI.endDesc.Text = string.format("%s%s (%s) • +%d Sao\n%s • MVP: %s (%s ST)", TD.map.Name, stTag, dfName, matchStars, starNote, mvpName, formatNum(mvpDmg))
+	UI.endDesc.Text = string.format("%s%s (%s) • +%d Vàng\n%s • MVP: %s (%s ST)", TD.map.Name, stTag, dfName, matchStars, starNote, mvpName, formatNum(mvpDmg))
 	if UI.endChartBox then
 		for _, ch in ipairs(UI.endChartBox:GetChildren()) do
 			if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end
@@ -4292,17 +5121,19 @@ local function getTowerAt(gx, gy)
 	return nil
 end
 
-local function buildTowerAt(gx, gy, towerIdx)
-	if TD.over or TD.paused then return end
+local function buildTowerAt(gx, gy, towerIdx, isRestore)
+	if not isRestore and (TD.over or TD.paused) then return end
 	if TD.pathCells[gx .. "_" .. gy] then return end
 	if getTowerAt(gx, gy) then return end
 	local def = TOWERS[towerIdx]
 	if not def then return end
-	if TD.gold < def.Cost then
-		showToast("Không đủ vàng để xây " .. def.Name .. " (" .. def.Cost .. "V)!", THEME.TextRed, 2.0)
-		return
+	if not isRestore then
+		if TD.gold < def.Cost then
+			showToast("Không đủ vàng để xây " .. def.Name .. " (" .. def.Cost .. "V)!", THEME.TextRed, 2.0)
+			return
+		end
+		TD.gold -= def.Cost
 	end
-	TD.gold -= def.Cost
 	local cx, cy = cellCenter(gx, gy)
 	local holder = Instance.new("TextButton")
 	holder.Size = UDim2.fromOffset(CELL, CELL)
@@ -4333,13 +5164,15 @@ local function buildTowerAt(gx, gy, towerIdx)
 		Size = UDim2.fromOffset(CELL - 4, CELL - 4)
 	}):Play()
 
-	local dmgMult = 1 + (saveState.Upgrades.dmg or 0) * 0.08
+	local twPermLv = (saveState.TowerUpgrades and saveState.TowerUpgrades[def.Id]) or 0
+	local dmgMult = (1 + (saveState.Upgrades.dmg or 0) * 0.08) * (1 + twPermLv * 0.08)
+	local buffPermBonus = (def.Kind == "Buff") and (twPermLv * 0.03) or 0
 	local tObj = {
 		GX = gx, GY = gy, X = cx, Y = cy,
 		Def = def, Level = 1, Branch = nil, TargetMode = "First", Invested = def.Cost,
 		Damage = def.Damage * dmgMult, Range = def.Range, FireRate = def.FireRate,
-		BuffDmg = def.BuffDmg or 0, BuffRate = def.BuffRate or 0, BuffRange = (def.Kind == "Buff") and 0.24 or 0, BuffMode = "dmg",
-		Cooldown = 0, StunTimer = 0, FreezeTimer = 0, Node = holder, Turret = turret, Barrel = barrel, LvTag = lvTag,
+		BuffDmg = (def.BuffDmg or 0) + buffPermBonus, BuffRate = def.BuffRate or 0, BuffRange = (def.Kind == "Buff") and (0.18 + buffPermBonus) or 0, BuffMode = "dmg",
+		Cooldown = 0, StunTimer = 0, FreezeTimer = 0, TotalDmg = 0, StormShots = 0, Node = holder, Turret = turret, Barrel = barrel, LvTag = lvTag,
 	}
 	local stBadge = Instance.new("TextLabel")
 	stBadge.Size = UDim2.fromOffset(30, 12)
@@ -4356,38 +5189,246 @@ local function buildTowerAt(gx, gy, towerIdx)
 	stBadge.Parent = holder
 	addCorner(stBadge, 4)
 	tObj.StunBadge = stBadge
-	playSfx("place", 1.1)
-	TD.shakeTime = math.max(TD.shakeTime or 0, 0.08)
+	if not isRestore then
+		FN.spawnExplosionRing(cx, cy, 24, def.Accent)
+		FN.spawnHitSparks(cx, cy, def.Accent, 4)
+		TD.shakeTime = math.max(TD.shakeTime or 0, 0.08)
+	end
 
+	if def.Kind == "Barracks" then
+		local bestRX, bestRY, bestD = cx, cy, 9999
+		for cellKey, _ in pairs(TD.pathCells) do
+			local px, py = string.match(cellKey, "(%d+)_(%d+)")
+			if px and py then
+				local wx, wy = cellCenter(tonumber(px), tonumber(py))
+				local dd = math.sqrt((wx - cx)^2 + (wy - cy)^2)
+				if dd < bestD then bestD = dd bestRX = wx bestRY = wy end
+			end
+		end
+		tObj.RallyX, tObj.RallyY = bestRX, bestRY
+		-- La co tap ket 3D (Rally Flag) tren duong di
+		local flag = Instance.new("Frame")
+		flag.Size = UDim2.fromOffset(20, 24)
+		flag.AnchorPoint = Vector2.new(0.5, 0.85)
+		flag.Position = UDim2.fromOffset(bestRX, bestRY)
+		flag.BackgroundTransparency = 1
+		flag.ZIndex = 15
+		flag.Parent = UI.towerLayer
+		local fBase = Instance.new("Frame")
+		fBase.Size = UDim2.fromOffset(14, 6)
+		fBase.Position = UDim2.new(0.5, 0, 1, -2)
+		fBase.AnchorPoint = Vector2.new(0.5, 0.5)
+		fBase.BackgroundColor3 = Color3.fromRGB(242, 198, 58)
+		fBase.BackgroundTransparency = 0.25
+		fBase.BorderSizePixel = 0
+		fBase.ZIndex = 15
+		fBase.Parent = flag
+		addCorner(fBase, 99)
+		local fPole = Instance.new("Frame")
+		fPole.Size = UDim2.fromOffset(3, 20)
+		fPole.Position = UDim2.new(0.5, -1, 0, 2)
+		fPole.BackgroundColor3 = Color3.fromRGB(224, 188, 92)
+		fPole.BorderSizePixel = 0
+		fPole.ZIndex = 16
+		fPole.Parent = flag
+		addStroke(fPole, THEME.Outline, 1.0)
+		local fCloth = Instance.new("Frame")
+		fCloth.Size = UDim2.fromOffset(12, 9)
+		fCloth.Position = UDim2.new(0.5, 1, 0, 2)
+		fCloth.BackgroundColor3 = Color3.fromRGB(232, 54, 62)
+		fCloth.BorderSizePixel = 0
+		fCloth.ZIndex = 17
+		fCloth.Parent = flag
+		addCorner(fCloth, 2)
+		addStroke(fCloth, THEME.TextGold, 1.2)
+		tObj.FlagNode = flag
+		tObj.Soldiers = {}
+		local function spawnOneSoldier(ox, oy)
+			local sn = Instance.new("Frame")
+			sn.Size = UDim2.fromOffset(18, 18)
+			sn.AnchorPoint = Vector2.new(0.5, 0.5)
+			sn.Position = UDim2.fromOffset(tObj.X, tObj.Y)
+			sn.BackgroundColor3 = Color3.fromRGB(64, 134, 218)
+			sn.BorderSizePixel = 0
+			sn.ZIndex = 16
+			sn.Parent = UI.towerLayer
+			addCorner(sn, 99)
+			addStroke(sn, THEME.Outline, 1.5)
+			addGradient(sn, Color3.fromRGB(118, 186, 246), Color3.fromRGB(36, 82, 164), 90)
+			local plume = Instance.new("Frame")
+			plume.Size = UDim2.fromOffset(8, 5)
+			plume.Position = UDim2.new(0.5, 0, 0, -2)
+			plume.AnchorPoint = Vector2.new(0.5, 0.5)
+			plume.BackgroundColor3 = Color3.fromRGB(232, 62, 68)
+			plume.BorderSizePixel = 0
+			plume.ZIndex = 17
+			plume.Parent = sn
+			addCorner(plume, 3)
+			local shield = Instance.new("Frame")
+			shield.Size = UDim2.fromOffset(7, 10)
+			shield.Position = UDim2.fromOffset(-3, 5)
+			shield.BackgroundColor3 = Color3.fromRGB(242, 198, 58)
+			shield.BorderSizePixel = 0
+			shield.ZIndex = 18
+			shield.Parent = sn
+			addCorner(shield, 3)
+			addStroke(shield, THEME.Outline, 1.1)
+			local sword = Instance.new("Frame")
+			sword.Size = UDim2.fromOffset(4, 13)
+			sword.Position = UDim2.fromOffset(16, 1)
+			sword.Rotation = 18
+			sword.BackgroundColor3 = Color3.fromRGB(228, 236, 246)
+			sword.BorderSizePixel = 0
+			sword.ZIndex = 18
+			sword.Parent = sn
+			addCorner(sword, 2)
+			addStroke(sword, THEME.Outline, 1.0)
+			local sh = Instance.new("Frame")
+			sh.Size = UDim2.fromOffset(18, 3)
+			sh.Position = UDim2.fromOffset(0, -6)
+			sh.BackgroundColor3 = Color3.fromRGB(72, 212, 108)
+			sh.BorderSizePixel = 0
+			sh.ZIndex = 18
+			sh.Parent = sn
+			addCorner(sh, 2)
+			local hpMult = (tObj.Branch == "Bảo Vệ") and 2.15 or ((tObj.Branch == "Chiến Binh") and 1.25 or 1.0)
+			local maxSHp = math.floor((120 + (tObj.Level or 1) * 55 + twPermLv * 20) * hpMult)
+			table.insert(tObj.Soldiers, {
+				X = tObj.X, Y = tObj.Y, TX = (tObj.RallyX or bestRX) + ox, TY = (tObj.RallyY or bestRY) + oy, OX = ox, OY = oy,
+				HP = maxSHp, MaxHP = maxSHp, OutCombat = 0,
+				AtkCd = 0, RespawnCd = 0, Alive = true, Node = sn, HpBar = sh, Shield = shield, Plume = plume
+			})
+		end
+		tObj.AddSoldierFn = spawnOneSoldier
+		spawnOneSoldier(-8, -4)
+		spawnOneSoldier(8, 6)
+	end
 	addQuestProg("build", 1)
 	table.insert(TD.towers, tObj)
+	if not isRestore then
+		FN.refreshAllBuffHalos()
+		if UI.saveActiveMatchFn then UI.saveActiveMatchFn() end
+	end
 	holder.MouseButton1Click:Connect(function()
+		TD.rallyTower = nil
 		TD.pendingCell = nil
 		TD.selectedTower = tObj
 		updateHUD()
 	end)
 	closeBoardPopups()
 	updateHUD()
+	return tObj
+end
+
+local function getStageWaypoints(mp, stageNum)
+	local st = math.clamp(tonumber(stageNum) or 1, 1, 7)
+	if mp.Endless then
+		local roll = math.random(0, #STAGE_PATH_VARIANTS)
+		return (roll == 0) and mp.Waypoints or STAGE_PATH_VARIANTS[roll]
+	end
+	if st == 1 then return mp.Waypoints end
+	local mapOff = 0
+	for idx, m in ipairs(MAPS) do if m.Id == mp.Id then mapOff = idx - 1 break end end
+	local vIdx = ((st - 2 + mapOff) % #STAGE_PATH_VARIANTS) + 1
+	return STAGE_PATH_VARIANTS[vIdx]
 end
 
 local function buildMapBoard(mp)
 	clearMatchLayers()
 	TD.pathCells = {}
 	TD.pathPoints = {}
-	for _, wp in ipairs(mp.Waypoints) do
+	local activeWps = getStageWaypoints(mp, TD.stage or 1)
+	for _, wp in ipairs(activeWps) do
 		local cx, cy = cellCenter(wp[1], wp[2])
 		table.insert(TD.pathPoints, { x = cx, y = cy })
 	end
-	for w = 1, #mp.Waypoints - 1 do
-		local a, b = mp.Waypoints[w], mp.Waypoints[w + 1]
+	local orderedMain = {}
+	for w = 1, #activeWps - 1 do
+		local a, b = activeWps[w], activeWps[w + 1]
 		local dx = (b[1] > a[1]) and 1 or ((b[1] < a[1]) and -1 or 0)
 		local dy = (b[2] > a[2]) and 1 or ((b[2] < a[2]) and -1 or 0)
 		local cx, cy = a[1], a[2]
 		while true do
 			TD.pathCells[cx .. "_" .. cy] = true
+			table.insert(orderedMain, { gx = cx, gy = cy, wpIdx = w + 1 })
 			if cx == b[1] and cy == b[2] then break end
 			cx += dx
 			cy += dy
+		end
+	end
+	-- So cong theo Do Kho: De = 1 cong | Binh Thuong = 2 cong | Kho = 3 cong (dat gon doc mep trai x=1)
+	local pStart0 = TD.pathPoints[1]
+	TD.portals = { { x = pStart0.x, y = pStart0.y, gx = activeWps[1][1], gy = activeWps[1][2], wpIdx = 2, prog = 0, customPath = nil, rim = Color3.fromRGB(238, 78, 102), core = Color3.fromRGB(228, 46, 78) } }
+	local sideNeeded = (saveState.Difficulty == "hard") and 2 or ((saveState.Difficulty == "normal") and 1 or 0)
+	if sideNeeded > 0 then
+		local gy1 = activeWps[1][2]
+		local freeRows = {}
+		for r = 1, ROWS do
+			if not TD.pathCells["1_" .. r] and math.abs(r - gy1) >= 2 then
+				table.insert(freeRows, r)
+			end
+		end
+		if #freeRows < sideNeeded then
+			freeRows = {}
+			for r = 1, ROWS do
+				if not TD.pathCells["1_" .. r] then table.insert(freeRows, r) end
+			end
+		end
+		local pickRows = {}
+		if sideNeeded == 1 and #freeRows >= 1 then
+			-- Chon o xa cong chinh nhat cho cong 2
+			local bestR, bestDistR = freeRows[1], -1
+			for _, r in ipairs(freeRows) do
+				local dr = math.abs(r - gy1)
+				if dr > bestDistR then bestDistR = dr bestR = r end
+			end
+			table.insert(pickRows, bestR)
+		elseif sideNeeded >= 2 and #freeRows >= 2 then
+			table.insert(pickRows, freeRows[1])
+			table.insert(pickRows, freeRows[#freeRows])
+		elseif #freeRows >= 1 then
+			table.insert(pickRows, freeRows[1])
+		end
+		local sideStyles = {
+			{ rim = Color3.fromRGB(196, 82, 246), core = Color3.fromRGB(148, 42, 224) },
+			{ rim = Color3.fromRGB(246, 148, 48), core = Color3.fromRGB(224, 92, 28) },
+		}
+		for idxP, py in ipairs(pickRows) do
+			-- Tim o duong di chinh gan nhat o nua dau ban do de noi nhanh vao
+			local bestJoin, bestDist = nil, 999
+			local maxSearch = math.max(4, math.floor(#orderedMain * 0.45))
+			for oi = 2, maxSearch do
+				local mc = orderedMain[oi]
+				local md = math.abs(mc.gx - 1) + math.abs(mc.gy - py)
+				if md < bestDist then bestDist = md bestJoin = mc end
+			end
+			if bestJoin then
+				-- Danh dau nhanh noi tu (1, py) -> (bestJoin.gx, py) -> (bestJoin.gx, bestJoin.gy)
+				local sx, sy = 1, py
+				TD.pathCells[sx .. "_" .. sy] = true
+				local stepX = (bestJoin.gx >= sx) and 1 or -1
+				while sx ~= bestJoin.gx do
+					sx += stepX
+					TD.pathCells[sx .. "_" .. sy] = true
+				end
+				local stepY = (bestJoin.gy >= sy) and 1 or -1
+				while sy ~= bestJoin.gy do
+					sy += stepY
+					TD.pathCells[sx .. "_" .. sy] = true
+				end
+				-- Xay dung duong di rieng cho cong nay: tu cong -> goc noi -> diem nhap -> phan con lai cua duong chinh
+				local px0, py0 = cellCenter(1, py)
+				local cxCorner, cyCorner = cellCenter(bestJoin.gx, py)
+				local jx, jy = cellCenter(bestJoin.gx, bestJoin.gy)
+				local cPath = { { x = px0, y = py0 } }
+				if bestJoin.gx ~= 1 then table.insert(cPath, { x = cxCorner, y = cyCorner }) end
+				if bestJoin.gy ~= py then table.insert(cPath, { x = jx, y = jy }) end
+				for wi = bestJoin.wpIdx, #TD.pathPoints do
+					table.insert(cPath, TD.pathPoints[wi])
+				end
+				local st = sideStyles[idxP] or sideStyles[1]
+				table.insert(TD.portals, { x = px0, y = py0, gx = 1, gy = py, wpIdx = 2, prog = 0, customPath = cPath, rim = st.rim, core = st.core })
+			end
 		end
 	end
 
@@ -4407,18 +5448,20 @@ local function buildMapBoard(mp)
 				tile.BorderColor3 = mp.PathBorder
 				local bevel = Instance.new("Frame")
 				bevel.Size = UDim2.new(1, 0, 0, 3)
-				bevel.BackgroundColor3 = Color3.fromRGB(6, 8, 16)
-				bevel.BackgroundTransparency = 0.72
+				bevel.BackgroundColor3 = Color3.fromRGB(245, 248, 255)
+				bevel.BackgroundTransparency = 0.84
 				bevel.BorderSizePixel = 0
 				bevel.ZIndex = 6
 				bevel.Parent = tile
-				if (x + y) % 2 == 0 then
+				addGradient(tile, lightenCol(mp.PathCol, 0.08), darkenCol(mp.PathCol, 0.88), 90)
+				local stPos = ((x + y) % 2 == 0) and {{0.30, 0.36, 11, 6}, {0.72, 0.68, 9, 5}} or {{0.68, 0.34, 10, 5}, {0.32, 0.68, 8, 5}}
+				for _, sp in ipairs(stPos) do
 					local stone = Instance.new("Frame")
-					stone.Size = UDim2.fromOffset(10, 6)
-					stone.Position = UDim2.fromScale(0.5, 0.5)
+					stone.Size = UDim2.fromOffset(sp[3], sp[4])
+					stone.Position = UDim2.fromScale(sp[1], sp[2])
 					stone.AnchorPoint = Vector2.new(0.5, 0.5)
 					stone.BackgroundColor3 = mp.PathBorder
-					stone.BackgroundTransparency = 0.5
+					stone.BackgroundTransparency = 0.45
 					stone.BorderSizePixel = 0
 					stone.ZIndex = 6
 					stone.Parent = tile
@@ -4428,6 +5471,29 @@ local function buildMapBoard(mp)
 					closeBoardPopups()
 					if not TD.over and not TD.paused then
 						local tx, ty = cellCenter(x, y)
+						if TD.rallyTower then
+							local rt = TD.rallyTower
+							local dd = math.sqrt((tx - rt.X)^2 + (ty - rt.Y)^2)
+							if dd <= rt.Range + 12 then
+								rt.RallyX, rt.RallyY = tx, ty
+								if rt.FlagNode and rt.FlagNode.Parent then
+									rt.FlagNode.Position = UDim2.fromOffset(tx, ty)
+								end
+								if rt.Soldiers then
+									for _, s in ipairs(rt.Soldiers) do
+										s.TX = tx + (s.OX or 0)
+										s.TY = ty + (s.OY or 0)
+									end
+								end
+								TD.rallyTower = nil
+								FN.spawnExplosionRing(tx, ty, 20, THEME.TextGold)
+								showToast("Đã dời cờ tập kết lính!", THEME.TextGreen, 1.8)
+							else
+								showToast("Ô đường này nằm ngoài tầm Tháp Gọi Lính!", THEME.TextRed, 1.8)
+							end
+							updateHUD()
+							return
+						end
 						if TD.trapMode == "spike" or TD.trapMode == "mine" then
 							local trDef = TRAPS[TD.trapMode]
 							local tStk = saveState.SkillStock[TD.trapMode] or 0
@@ -4440,8 +5506,7 @@ local function buildMapBoard(mp)
 								table.insert(TD.traps, {
 									Def = trDef, X = tx, Y = ty, Uses = trDef.Uses, Cd = 0, Node = trNode
 								})
-								playSfx("upgrade", 1.2)
-								spawnExplosionRing(tx, ty, 18, trDef.Color)
+								FN.spawnExplosionRing(tx, ty, 18, trDef.Color)
 							else
 								showToast("Hết " .. trDef.Name .. "! Mua thêm ở Cửa Hàng ngoài Sảnh.", THEME.TextRed, 2.0)
 							end
@@ -4451,19 +5516,32 @@ local function buildMapBoard(mp)
 				end)
 			else
 				tile.BackgroundColor3 = ((x + y) % 2 == 0) and mp.Grass1 or mp.Grass2
-				if (x * 7 + y * 13) % 5 == 0 then
+				if (x * 7 + y * 13) % 4 == 0 then
+					local dCol = mp.BossArena and Color3.fromRGB(228, 102, 52) or (mp.Endless and Color3.fromRGB(108, 212, 242) or Color3.fromRGB(108, 194, 96))
 					local deco = Instance.new("Frame")
-					deco.Size = UDim2.fromOffset(6, 6)
-					deco.Position = UDim2.fromOffset(8 + ((x * 5) % 20), 8 + ((y * 7) % 20))
-					deco.BackgroundColor3 = mp.BossArena and Color3.fromRGB(218, 92, 52) or (mp.Endless and Color3.fromRGB(92, 198, 224) or Color3.fromRGB(98, 178, 92))
-					deco.BackgroundTransparency = 0.55
+					deco.Size = UDim2.fromOffset(7, 4)
+					deco.Position = UDim2.fromOffset(7 + ((x * 5) % 18), 8 + ((y * 7) % 18))
+					deco.Rotation = ((x + y) % 2 == 0) and -18 or 18
+					deco.BackgroundColor3 = dCol
+					deco.BackgroundTransparency = 0.45
 					deco.BorderSizePixel = 0
 					deco.ZIndex = 6
 					deco.Parent = tile
 					addCorner(deco, 99)
+					local deco2 = Instance.new("Frame")
+					deco2.Size = UDim2.fromOffset(5, 3)
+					deco2.Position = UDim2.fromOffset(11 + ((x * 5) % 18), 11 + ((y * 7) % 18))
+					deco2.Rotation = -deco.Rotation
+					deco2.BackgroundColor3 = lightenCol(dCol, 0.25)
+					deco2.BackgroundTransparency = 0.50
+					deco2.BorderSizePixel = 0
+					deco2.ZIndex = 6
+					deco2.Parent = tile
+					addCorner(deco2, 99)
 				end
 				tile.MouseButton1Click:Connect(function()
 					if TD.over or TD.paused then return end
+					if TD.rallyTower then TD.rallyTower = nil end
 					local obKey = x .. "_" .. y
 					local ob = TD.obstacles[obKey]
 					if ob then
@@ -4517,29 +5595,56 @@ local function buildMapBoard(mp)
 	-- Cong xoan do xuat phat & Thanh tri xanh-vang chi tiet
 	local pStart = TD.pathPoints[1]
 	local pEnd = TD.pathPoints[#TD.pathPoints]
-	local gate = Instance.new("Frame")
-	gate.Size = UDim2.fromOffset(34, 34)
-	gate.Position = UDim2.fromOffset(pStart.x, pStart.y)
-	gate.AnchorPoint = Vector2.new(0.5, 0.5)
-	gate.BackgroundColor3 = Color3.fromRGB(54, 58, 72)
-	gate.BorderSizePixel = 0
-	gate.ZIndex = 7
-	gate.Parent = UI.tileLayer
-	addCorner(gate, 10)
-	addStroke(gate, THEME.Outline, 2.2)
-
-	local vortex = Instance.new("Frame")
-	vortex.Size = UDim2.fromOffset(22, 22)
-	vortex.Position = UDim2.fromScale(0.5, 0.5)
-	vortex.AnchorPoint = Vector2.new(0.5, 0.5)
-	vortex.BackgroundColor3 = Color3.fromRGB(218, 42, 58)
-	vortex.BorderSizePixel = 0
-	vortex.ZIndex = 8
-	vortex.Parent = gate
-	addCorner(vortex, 7)
-	addStroke(vortex, Color3.fromRGB(232, 118, 86), 1.5)
-	addGradient(vortex, Color3.fromRGB(232, 68, 72), Color3.fromRGB(112, 16, 32), 45)
-	UI.portalVortex = vortex
+	-- Ve toan bo cong spawn da dat san o mep trai (TD.portals)
+	TD.portalRoll = 0
+	UI.portalVortices = {}
+	for pIdx, pt in ipairs(TD.portals) do
+		local gate = Instance.new("Frame")
+		gate.Size = UDim2.fromOffset(pIdx == 1 and 36 or 32, pIdx == 1 and 36 or 32)
+		gate.Position = UDim2.fromOffset(pt.x, pt.y)
+		gate.AnchorPoint = Vector2.new(0.5, 0.5)
+		gate.BackgroundColor3 = Color3.fromRGB(46, 36, 62)
+		gate.BorderSizePixel = 0
+		gate.ZIndex = 7
+		gate.Parent = UI.tileLayer
+		addCorner(gate, 11)
+		addStroke(gate, pt.rim, 2.2)
+		addGradient(gate, Color3.fromRGB(72, 46, 88), Color3.fromRGB(28, 18, 42), 135)
+		for _, rp in ipairs({{0.14,0.14},{0.86,0.14},{0.14,0.86},{0.86,0.86}}) do
+			local rune = Instance.new("Frame")
+			rune.Size = UDim2.fromOffset(4, 4)
+			rune.Position = UDim2.fromScale(rp[1], rp[2])
+			rune.AnchorPoint = Vector2.new(0.5, 0.5)
+			rune.BackgroundColor3 = Color3.fromRGB(255, 168, 88)
+			rune.BorderSizePixel = 0
+			rune.ZIndex = 8
+			rune.Parent = gate
+			addCorner(rune, 99)
+		end
+		local vortex = Instance.new("Frame")
+		vortex.Size = UDim2.fromOffset(pIdx == 1 and 24 or 20, pIdx == 1 and 24 or 20)
+		vortex.Position = UDim2.fromScale(0.5, 0.5)
+		vortex.AnchorPoint = Vector2.new(0.5, 0.5)
+		vortex.BackgroundColor3 = pt.core
+		vortex.BorderSizePixel = 0
+		vortex.ZIndex = 8
+		vortex.Parent = gate
+		addCorner(vortex, 8)
+		addStroke(vortex, Color3.fromRGB(255, 188, 132), 1.6)
+		addGradient(vortex, lightenCol(pt.core, 0.25), darkenCol(pt.core, 0.45), 45)
+		local vCore = Instance.new("Frame")
+		vCore.Size = UDim2.fromOffset(9, 9)
+		vCore.Position = UDim2.fromScale(0.5, 0.5)
+		vCore.AnchorPoint = Vector2.new(0.5, 0.5)
+		vCore.Rotation = 45
+		vCore.BackgroundColor3 = Color3.fromRGB(255, 224, 142)
+		vCore.BorderSizePixel = 0
+		vCore.ZIndex = 9
+		vCore.Parent = vortex
+		addCorner(vCore, 3)
+		table.insert(UI.portalVortices, vortex)
+		if pIdx == 1 then UI.portalVortex = vortex end
+	end
 
 	-- Thanh Tri 3D theo tung che do choi
 	local cWallCol = (mp.Id == "desert") and Color3.fromRGB(204, 152, 82) or ((mp.Id == "citadel") and Color3.fromRGB(64, 58, 92) or ((mp.Id == "heroic_boss") and Color3.fromRGB(218, 214, 206) or ((mp.Id == "endless") and Color3.fromRGB(58, 44, 98) or Color3.fromRGB(168, 148, 122))))
@@ -4572,8 +5677,29 @@ local function buildMapBoard(mp)
 		addStroke(spire, THEME.Outline, 1.3)
 		addGradient(spire, lightenCol(cRoofCol, 0.22), darkenCol(cRoofCol, 0.65), 90)
 	end
+	-- Co hieu vang tren dinh thap giua & 2 cua so sang
+	local cFlag = Instance.new("Frame")
+	cFlag.Size = UDim2.fromOffset(8, 5)
+	cFlag.Position = UDim2.fromScale(0.62, -0.14)
+	cFlag.AnchorPoint = Vector2.new(0.5, 0.5)
+	cFlag.BackgroundColor3 = Color3.fromRGB(255, 212, 68)
+	cFlag.BorderSizePixel = 0
+	cFlag.ZIndex = 9
+	cFlag.Parent = castle
+	addCorner(cFlag, 2)
+	for _, wx in ipairs({0.26, 0.74}) do
+		local win = Instance.new("Frame")
+		win.Size = UDim2.fromOffset(5, 7)
+		win.Position = UDim2.fromScale(wx, 0.44)
+		win.AnchorPoint = Vector2.new(0.5, 0.5)
+		win.BackgroundColor3 = Color3.fromRGB(255, 232, 136)
+		win.BorderSizePixel = 0
+		win.ZIndex = 8
+		win.Parent = castle
+		addCorner(win, 2)
+	end
 	local cGate = Instance.new("Frame")
-	cGate.Size = UDim2.fromOffset(14, 15)
+	cGate.Size = UDim2.fromOffset(15, 16)
 	cGate.Position = UDim2.fromScale(0.5, 0.74)
 	cGate.AnchorPoint = Vector2.new(0.5, 0.5)
 	cGate.BackgroundColor3 = cGateCol
@@ -4581,7 +5707,7 @@ local function buildMapBoard(mp)
 	cGate.ZIndex = 8
 	cGate.Parent = castle
 	addCorner(cGate, 6)
-	addStroke(cGate, THEME.Outline, 1.3)
+	addStroke(cGate, Color3.fromRGB(242, 198, 72), 1.4)
 end
 
 local function buildWaveQueue(waveNum)
@@ -4596,12 +5722,15 @@ local function buildWaveQueue(waveNum)
 			elseif waveNum >= 3 and i % 5 == 0 then k = "skeleton"
 			elseif waveNum >= 4 and i % 4 == 1 then k = "scorpion"
 			elseif waveNum >= 5 and i % 6 == 0 then k = "orc"
+			elseif waveNum >= 4 and i % 8 == 0 then k = "shielder"
+			elseif waveNum >= 6 and i % 9 == 0 then k = "healer"
 			elseif waveNum >= 7 and i % 7 == 0 then k = "golem" end
 			table.insert(q, k)
 		end
 		if waveNum % 3 == 0 then
 			local bIdx = math.min(#bossPool, math.floor(waveNum / 3))
 			table.insert(q, bossPool[bIdx])
+			table.insert(q, bossPool[math.max(1, bIdx - 1)])
 		end
 		return q
 	end
@@ -4622,8 +5751,10 @@ local function buildWaveQueue(waveNum)
 			table.insert(q, "titan_boss")
 		elseif waveNum >= 3 then
 			table.insert(q, "cerberus")
+			if (TD.stage or 1) >= 3 then table.insert(q, "boss") end
 		else
 			table.insert(q, "boss")
+			if (TD.stage or 1) >= 3 then table.insert(q, "cerberus") end
 		end
 		return q
 	end
@@ -4641,6 +5772,9 @@ local function buildWaveQueue(waveNum)
 		local bIdx = math.clamp(math.floor(waveNum / 4) + 1, 1, #bossPool)
 		if waveNum == TD.map.Waves then bIdx = math.min(#bossPool, bIdx + 1) end
 		table.insert(q, bossPool[bIdx])
+		if (TD.stage or 1) >= 3 then
+			table.insert(q, bossPool[math.max(1, bIdx - 1)])
+		end
 	end
 	return q
 end
@@ -4668,17 +5802,20 @@ local function spawnEnemy(kind)
 		saveState.Difficulty = DIFFICULTIES[maxDiffLv].Id
 	end
 	local diffDef = getDiffDef(saveState.Difficulty)
-	local stageMult = 1 + ((TD.stage or 1) - 1) * 0.16
-	local scaleHP = (1 + (TD.wave - 1) * 0.20) * stageMult * (diffDef.HpMult or 1.0)
-	local isElite = (TD.wave >= 15 and not def.Boss and math.random(1, 4) == 1)
-	local maxHp = math.max(10, math.floor(def.HP * scaleHP * (isElite and 1.65 or 1.0)))
-	local p0 = TD.pathPoints[1]
+	local stageMult = 1 + ((TD.stage or 1) - 1) * 0.22
+	local w0 = math.max(0, (TD.wave or 1) - 1)
+	local scaleHP = (1 + w0 * 0.28 + (w0 * w0) * 0.014) * stageMult * (diffDef.HpMult or 1.0)
+	local isElite = (TD.wave >= 6 and not def.Boss and math.random(1, 5) == 1)
+	local maxHp = math.max(15, math.floor(def.HP * scaleHP * (isElite and 1.75 or 1.0)))
+	local pList = (TD.portals and #TD.portals > 0) and TD.portals or { { x = TD.pathPoints[1].x, y = TD.pathPoints[1].y, wpIdx = 2, prog = 0 } }
+	TD.portalRoll = ((TD.portalRoll or 0) % #pList) + 1
+	local p0 = pList[TD.portalRoll]
 	local node, body, hpFill, frostCoat, wingL, wingR, bodyStroke = GFX.buildEnemySprite(UI.enemyLayer, def, kind, 15)
 	if isElite and bodyStroke then bodyStroke.Color = Color3.fromRGB(224, 92, 224) bodyStroke.Thickness = 2.4 end
 	node.Position = UDim2.fromOffset(p0.x, p0.y)
 	local eObj = {
 		Kind = kind, Def = def, Elite = isElite, HP = maxHp, MaxHP = maxHp,
-		X = p0.x, Y = p0.y, WpIdx = 2, Progress = 0,
+		X = p0.x, Y = p0.y, Path = p0.customPath, WpIdx = p0.wpIdx or 2, Progress = p0.prog or 0,
 		SlowTimer = 0, SlowFactor = 1, PoisonTimer = 0, PoisonDps = 0, SprintTimer = 0, HitFlash = 0, BobPhase = math.random() * 6, SkillCd = 6.2,
 		Node = node, Body = body, HpFill = hpFill, FrostCoat = frostCoat,
 		WingL = wingL, WingR = wingR, Dead = false
@@ -4686,14 +5823,27 @@ local function spawnEnemy(kind)
 	table.insert(TD.enemies, eObj)
 	if def.Boss then
 		showBossWarning(def.Name)
-		playSfx("boss", 0.78)
 		TD.shakeTime = math.max(TD.shakeTime or 0, 0.45)
 	end
 	return eObj
 end
 
-local function damageEnemy(e, dmg, slowFrac, slowDur, poisonDps, poisonDur, srcName)
+local function damageEnemy(e, dmg, slowFrac, slowDur, poisonDps, poisonDur, srcName, srcTower)
 	if e.Dead then return end
+	-- Quai Khien: giam 45% ST thuong; khac che boi Ban Tia, Laze Than, Loi Dien (xuyen khien)
+	if e.Def.Shielded then
+		if srcName == "Bắn Tỉa" or srcName == "Laze Thần" or srcName == "Lôi Điện" then
+			if srcName == "Bắn Tỉa" and math.random(1, 3) == 1 then
+				spawnFloatingText(e.X, e.Y - 14, "PHÁ KHIÊN!", THEME.TextCyan)
+			end
+		else
+			dmg = dmg * 0.55
+		end
+	end
+	-- Thap Lua phoi hop: quai dang bi thieu dot nhan them +15% sat thuong tu moi thap khac
+	if (e.BurnTimer or 0) > 0 and srcName and srcName ~= "Tháp Lửa" then
+		dmg = dmg * 1.15
+	end
 	local isCrit = false
 	if srcName and dmg >= 8 and math.random(1, 100) <= 14 then
 		isCrit = true
@@ -4702,6 +5852,7 @@ local function damageEnemy(e, dmg, slowFrac, slowDur, poisonDps, poisonDur, srcN
 	local actual = math.min(e.HP, dmg)
 	if srcName and actual > 0 then
 		TD.dmgByTower[srcName] = (TD.dmgByTower[srcName] or 0) + actual
+		if srcTower then srcTower.TotalDmg = (srcTower.TotalDmg or 0) + actual end
 		spawnDmgNumber(e.X, e.Y, math.max(1, math.floor(actual + 0.5)), isCrit)
 	end
 	e.HP -= dmg
@@ -4709,6 +5860,16 @@ local function damageEnemy(e, dmg, slowFrac, slowDur, poisonDps, poisonDur, srcN
 	if slowFrac and slowDur and not e.Elite then
 		e.SlowFactor = math.min(e.SlowFactor, 1 - slowFrac)
 		e.SlowTimer = math.max(e.SlowTimer, slowDur)
+		if srcName == "Băng Giá" then
+			e.FrostHits = (e.FrostHits or 0) + 1
+			if e.FrostHits >= 4 then
+				e.FrostHits = 0
+				e.SlowFactor = 0.02
+				e.SlowTimer = math.max(e.SlowTimer, 1.15)
+				FN.spawnExplosionRing(e.X, e.Y, 24, Color3.fromRGB(168, 246, 255))
+				spawnFloatingText(e.X, e.Y - 14, "ĐÓNG BĂNG!", THEME.TextCyan)
+			end
+		end
 	end
 	if poisonDps and poisonDur then
 		e.PoisonDps = math.max(e.PoisonDps, poisonDps)
@@ -4725,9 +5886,24 @@ local function damageEnemy(e, dmg, slowFrac, slowDur, poisonDps, poisonDur, srcN
 			saveState.Stars += bStars
 			addQuestProg("boss", 1)
 			spawnFloatingText(e.X, e.Y - 14, "+" .. bStars .. " Sao", THEME.TextPurple)
+			if math.random(1, 100) <= 45 and FN.spawnLootDrop then FN.spawnLootDrop(e.X, e.Y, true) end
+		elseif e.Elite and math.random(1, 100) <= 14 then
+			if FN.spawnLootDrop then FN.spawnLootDrop(e.X, e.Y, false) end
 		end
-		playSfx("kill", 1.1)
-		spawnDeathParticles(e.X, e.Y, e.Def.Color)
+		-- Thap Doc: Quai chet khi dang dinh doc se no vung axit lan xung quanh
+		if (e.PoisonTimer or 0) > 0 and not e._acidExploded then
+			e._acidExploded = true
+			local acidDmg = math.min(e.Def.Boss and 280 or 160, math.max(18, math.floor(e.MaxHP * 0.18)))
+			FN.spawnExplosionRing(e.X, e.Y, 54, THEME.TextGreen)
+			FN.spawnHitSparks(e.X, e.Y, Color3.fromRGB(142, 252, 86), 5)
+			spawnFloatingText(e.X, e.Y - 14, "NỔ AXIT!", THEME.TextGreen)
+			for _, oe in ipairs(TD.enemies) do
+				if oe ~= e and not oe.Dead and math.sqrt((oe.X - e.X)^2 + (oe.Y - e.Y)^2) <= 58 then
+					damageEnemy(oe, acidDmg, nil, nil, math.max(12, e.PoisonDps or 14), 3.5, "Tháp Độc")
+				end
+			end
+		end
+		FN.spawnDeathParticles(e.X, e.Y, e.Def.Color)
 		spawnFloatingText(e.X, e.Y, "+" .. tostring(e.Def.Reward) .. "V", THEME.TextGold)
 		if e.Node and e.Node.Parent then e.Node:Destroy() end
 		updateHUD()
@@ -4760,29 +5936,38 @@ local function fireTower(t, target, effDmg)
 	if not saveState.LowFx then
 		for _, ob in ipairs(TD.towers) do
 			if ob.Def.Kind == "Buff" and math.sqrt((ob.X - t.X)^2 + (ob.Y - t.Y)^2) <= ob.Range then
-				spawnBeamLine(ob.X, ob.Y, t.X, t.Y, (ob.BuffMode == "range") and THEME.TextCyan or THEME.TextGold, 1.5, 0.10)
+				FN.spawnBeamLine(ob.X, ob.Y, t.X, t.Y, (ob.BuffMode == "range") and THEME.TextCyan or THEME.TextGold, 1.5, 0.10)
 				break
 			end
 		end
 	end
-	local ang = math.deg(math.atan2(target.Y - t.Y, target.X - t.X))
+	local radAng = math.atan2(target.Y - t.Y, target.X - t.X)
+	local ang = math.deg(radAng)
+	local mx, my = t.X + math.cos(radAng) * 15, t.Y + math.sin(radAng) * 15
 	t.Turret.Rotation = ang
-	-- Hoat anh giat nong sung (Recoil)
+	-- Hoat anh giat nong sung (Recoil) + chop nong ruc ro
 	t.Barrel.Position = UDim2.fromScale(0.38, 0.5)
 	TweenService:Create(t.Barrel, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0.55, 0.5)
 	}):Play()
+	FN.spawnMuzzleFlash(mx, my, t.Def.Accent, (t.Def.Kind == "Cannon" or t.Def.Kind == "Flame") and 15 or 11)
 
 	if t.Def.Kind == "Lightning" then
-		playSfx("zap", 1.1)
 		local hitSet = {}
-		local curX, curY = t.X, t.Y
+		local curX, curY = mx, my
 		local curTarget = target
 		for _ = 1, (t.Def.Chain or 3) do
 			if not curTarget or curTarget.Dead then break end
 			hitSet[curTarget] = true
-			spawnBeamLine(curX, curY, curTarget.X, curTarget.Y, THEME.TextCyan, 3.5, 0.16)
-			damageEnemy(curTarget, dmg, nil, nil, nil, nil, t.Def.Name)
+			FN.spawnLightningBolt(curX, curY, curTarget.X, curTarget.Y, Color3.fromRGB(96, 228, 255))
+			FN.spawnHitSparks(curTarget.X, curTarget.Y, THEME.TextCyan, 3)
+			local hitDmg = dmg
+			if (curTarget.SlowTimer or 0) > 0 then
+				hitDmg = dmg * 1.35
+				FN.spawnExplosionRing(curTarget.X, curTarget.Y, 22, Color3.fromRGB(132, 224, 248))
+				spawnFloatingText(curTarget.X, curTarget.Y - 12, "SIÊU DẪN!", THEME.TextCyan)
+			end
+			damageEnemy(curTarget, hitDmg, nil, nil, nil, nil, t.Def.Name, t)
 			curX, curY = curTarget.X, curTarget.Y
 			local nextBest, bestD = nil, 110
 			for _, other in ipairs(TD.enemies) do
@@ -4793,54 +5978,311 @@ local function fireTower(t, target, effDmg)
 			end
 			curTarget = nextBest
 		end
+		if (t.Level or 1) >= 4 then
+			t.StormShots = (t.StormShots or 0) + 1
+			if t.StormShots >= 10 then
+				t.StormShots = 0
+				FN.spawnStormCloud(t)
+			end
+			if not (t.StormBadge and t.StormBadge.Parent) and t.Node then
+				local sb = Instance.new("TextLabel")
+				sb.Size = UDim2.fromOffset(22, 11)
+				sb.Position = UDim2.fromOffset(0, 0)
+				sb.BackgroundColor3 = Color3.fromRGB(16, 32, 56)
+				sb.BorderSizePixel = 0
+				sb.TextColor3 = THEME.TextCyan
+				sb.Font = THEME.FontHead
+				sb.TextSize = 8
+				sb.ZIndex = 17
+				sb.Parent = t.Node
+				addCorner(sb, 4)
+				t.StormBadge = sb
+			end
+			if t.StormBadge then t.StormBadge.Text = tostring(t.StormShots) .. "/10" end
+		end
 	elseif t.Def.Kind == "Laser" then
-		playSfx("laser", 1.0)
-		spawnBeamLine(t.X, t.Y, target.X, target.Y, t.Def.Accent, 5, 0.22)
-		spawnExplosionRing(target.X, target.Y, 16, t.Def.Accent)
-		damageEnemy(target, dmg, nil, nil, nil, nil, t.Def.Name)
+		FN.spawnBeamLine(t.X, t.Y, target.X, target.Y, t.Def.Accent, 5, 0.22)
+		FN.spawnExplosionRing(target.X, target.Y, 16, t.Def.Accent)
+		local hitDmg = dmg
+		if (target.PoisonTimer or 0) > 0 then
+			hitDmg = dmg * 1.25
+			FN.spawnExplosionRing(target.X, target.Y, 24, THEME.TextGreen)
+			spawnFloatingText(target.X, target.Y - 12, "BÙNG ĐỘC!", THEME.TextGreen)
+		end
+		damageEnemy(target, hitDmg, nil, nil, nil, nil, t.Def.Name, t)
+	elseif t.Def.Kind == "Sniper" then
+		local isCrit = (math.random() < (t.Def.CritChance or 0.45))
+		local armorPierce = (target.Def.Boss or (target.MaxHP or 0) >= 220) and 1.25 or 1.0
+		local sDmg = (isCrit and (dmg * 3.0) or dmg) * armorPierce
+		local sCol = isCrit and Color3.fromRGB(255, 58, 58) or Color3.fromRGB(255, 214, 92)
+		FN.spawnBeamLine(mx, my, target.X, target.Y, sCol, isCrit and 5.0 or 2.8, 0.20)
+		FN.spawnHitSparks(target.X, target.Y, sCol, isCrit and 6 or 3)
+		if isCrit then
+			FN.spawnExplosionRing(target.X, target.Y, 30, THEME.TextRed)
+			spawnFloatingText(target.X, target.Y - 12, "HEADSHOT x3!", THEME.TextRed)
+		else
+			FN.spawnExplosionRing(target.X, target.Y, 13, THEME.TextGold)
+		end
+		damageEnemy(target, sDmg, nil, nil, nil, nil, t.Def.Name, t)
+		-- Ban Tia Cap 3+: Dan xuyen them 1 muc tieu gan do (65% ST)
+		if (t.Level or 1) >= 3 then
+			local best2, bd2 = nil, 95
+			for _, oe in ipairs(TD.enemies) do
+				if oe ~= target and not oe.Dead then
+					local d2 = math.sqrt((oe.X - target.X)^2 + (oe.Y - target.Y)^2)
+					if d2 < bd2 then bd2 = d2 best2 = oe end
+				end
+			end
+			if best2 then
+				FN.spawnBeamLine(target.X, target.Y, best2.X, best2.Y, sCol, 2.2, 0.15)
+				FN.spawnHitSparks(best2.X, best2.Y, sCol, 2)
+				damageEnemy(best2, sDmg * 0.65, nil, nil, nil, nil, t.Def.Name, t)
+			end
+		end
+	elseif t.Def.Kind == "Flame" then
+		-- Phun hang lua chay ruc duoi mat duong di moi 0.5s + thieu dot vua phai
+		local rad = t.Range + 14
+		-- Tim cac o duong nam trong tam de trai hang lua duoi mat duong
+		local fireSpots = {}
+		for cellKey, _ in pairs(TD.pathCells) do
+			local px, py = string.match(cellKey, "(%d+)_(%d+)")
+			if px and py then
+				local wx, wy = cellCenter(tonumber(px), tonumber(py))
+				if math.sqrt((wx - t.X)^2 + (wy - t.Y)^2) <= rad then
+					table.insert(fireSpots, { x = wx, y = wy })
+				end
+			end
+		end
+		if #fireSpots == 0 then
+			table.insert(fireSpots, { x = target.X, y = target.Y })
+		end
+		-- Ve hang lua phu deu 100% moi o duong trong tam (lam muot chu ky VFX 0.38s de toc do 0.1s khong gay lag may)
+		local nowVfx = os.clock()
+		if (not t.LastFlameVfx) or (nowVfx - t.LastFlameVfx >= 0.38) then
+			t.LastFlameVfx = nowVfx
+		for _, sp in ipairs(fireSpots) do
+			local patch = Instance.new("Frame")
+			patch.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
+			patch.Position = UDim2.fromOffset(sp.x, sp.y)
+			patch.AnchorPoint = Vector2.new(0.5, 0.5)
+			patch.BackgroundColor3 = Color3.fromRGB(224, 58, 18)
+			patch.BackgroundTransparency = 0.34
+			patch.BorderSizePixel = 0
+			patch.ZIndex = 9
+			patch.Parent = UI.trapLayer
+			addCorner(patch, 6)
+			-- 3 ngon lua hinh thoi 3 tang mau (do cam -> vang cam -> loi trang vang)
+			local fDefs = {
+				{ ox = 0.26, oy = 0.56, sz = 14, col = Color3.fromRGB(246, 108, 22) },
+				{ ox = 0.72, oy = 0.58, sz = 13, col = Color3.fromRGB(252, 152, 34) },
+				{ ox = 0.50, oy = 0.44, sz = 16, col = Color3.fromRGB(255, 212, 68) },
+			}
+			for _, fd in ipairs(fDefs) do
+				local fl = Instance.new("Frame")
+				fl.Size = UDim2.fromOffset(fd.sz, fd.sz)
+				fl.Position = UDim2.new(fd.ox, math.random(-2, 2), fd.oy, math.random(-3, 2))
+				fl.AnchorPoint = Vector2.new(0.5, 0.5)
+				fl.Rotation = 45 + math.random(-8, 8)
+				fl.BackgroundColor3 = fd.col
+				fl.BackgroundTransparency = 0.08
+				fl.BorderSizePixel = 0
+				fl.ZIndex = 10
+				fl.Parent = patch
+				addCorner(fl, 3)
+			end
+			local core = Instance.new("Frame")
+			core.Size = UDim2.fromOffset(8, 8)
+			core.Position = UDim2.fromScale(0.5, 0.54)
+			core.AnchorPoint = Vector2.new(0.5, 0.5)
+			core.Rotation = 45
+			core.BackgroundColor3 = Color3.fromRGB(255, 246, 184)
+			core.BorderSizePixel = 0
+			core.ZIndex = 11
+			core.Parent = patch
+			addCorner(core, 2)
+			TweenService:Create(patch, TweenInfo.new(0.54), { BackgroundTransparency = 0.92 }):Play()
+			task.delay(0.55, function()
+				if patch and patch.Parent then patch:Destroy() end
+			end)
+		end
+		end
+		local burnDps = math.floor(dmg * 0.45 + (t.Level or 1) * 8)
+		for _, oe in ipairs(TD.enemies) do
+			if not oe.Dead and math.sqrt((oe.X - t.X)^2 + (oe.Y - t.Y)^2) <= rad then
+				local fDmg = dmg
+				if (oe.SlowTimer or 0) > 0 then
+					fDmg = dmg * 1.40
+					if math.random(1, 3) == 1 then
+						spawnFloatingText(oe.X, oe.Y - 12, "TAN CHẢY!", Color3.fromRGB(252, 168, 54))
+					end
+				end
+				oe.BurnTimer = math.max(oe.BurnTimer or 0, t.Def.BurnDur or 3.6)
+				oe.BurnDps = math.max(oe.BurnDps or 0, burnDps)
+				oe.BurnSrc = t.Def.Name
+				damageEnemy(oe, fDmg, nil, nil, nil, nil, t.Def.Name, t)
+			end
+		end
 	else
 		local pNode = Instance.new("Frame")
-		if t.Def.Kind == "Arrow" then
-			pNode.Size = UDim2.fromOffset(14, 4)
-			pNode.Rotation = ang
-			addCorner(pNode, 2)
-		elseif t.Def.Kind == "Frost" then
-			pNode.Size = UDim2.fromOffset(11, 6)
-			pNode.Rotation = ang
-			addCorner(pNode, 3)
-		else
-			pNode.Size = UDim2.fromOffset(12, 12)
-			addCorner(pNode, 99)
-		end
-		pNode.Position = UDim2.fromOffset(t.X, t.Y)
+		pNode.Position = UDim2.fromOffset(mx, my)
 		pNode.AnchorPoint = Vector2.new(0.5, 0.5)
-		pNode.BackgroundColor3 = t.Def.Accent
 		pNode.BorderSizePixel = 0
 		pNode.ZIndex = 20
 		pNode.Parent = UI.fxLayer
-		addStroke(pNode, THEME.Outline, 1.4)
-		playSfx(t.Def.Kind == "Frost" and "frost" or "shoot", 1.0)
+		if t.Def.Kind == "Arrow" then
+			-- Mui ten vang co dau bac sac & duoi sang
+			pNode.Size = UDim2.fromOffset(18, 4)
+			pNode.Rotation = ang
+			pNode.BackgroundColor3 = Color3.fromRGB(246, 208, 86)
+			addCorner(pNode, 2)
+			addStroke(pNode, THEME.Outline, 1.1)
+			local head = Instance.new("Frame")
+			head.Size = UDim2.fromOffset(6, 6)
+			head.Position = UDim2.fromScale(0.95, 0.5)
+			head.AnchorPoint = Vector2.new(0.5, 0.5)
+			head.Rotation = 45
+			head.BackgroundColor3 = Color3.fromRGB(245, 250, 255)
+			head.BorderSizePixel = 0
+			head.ZIndex = 21
+			head.Parent = pNode
+			addCorner(head, 1)
+		elseif t.Def.Kind == "Frost" then
+			-- Mui bang pha le phat sang xanh ngoc
+			pNode.Size = UDim2.fromOffset(16, 7)
+			pNode.Rotation = ang
+			pNode.BackgroundColor3 = Color3.fromRGB(102, 224, 255)
+			addCorner(pNode, 4)
+			addStroke(pNode, Color3.fromRGB(218, 250, 255), 1.2)
+			local fCore = Instance.new("Frame")
+			fCore.Size = UDim2.fromOffset(10, 3)
+			fCore.Position = UDim2.fromScale(0.55, 0.5)
+			fCore.AnchorPoint = Vector2.new(0.5, 0.5)
+			fCore.BackgroundColor3 = Color3.fromRGB(242, 254, 255)
+			fCore.BorderSizePixel = 0
+			fCore.ZIndex = 21
+			fCore.Parent = pNode
+			addCorner(fCore, 99)
+		elseif t.Def.Kind == "Cannon" then
+			-- Dan phao sat ruc lua cam co duoi khoi lua
+			pNode.Size = UDim2.fromOffset(14, 14)
+			pNode.Rotation = ang
+			pNode.BackgroundColor3 = Color3.fromRGB(48, 52, 64)
+			addCorner(pNode, 99)
+			addStroke(pNode, Color3.fromRGB(255, 142, 46), 1.8)
+			local glow = Instance.new("Frame")
+			glow.Size = UDim2.fromOffset(6, 6)
+			glow.Position = UDim2.fromScale(0.32, 0.34)
+			glow.AnchorPoint = Vector2.new(0.5, 0.5)
+			glow.BackgroundColor3 = Color3.fromRGB(255, 224, 118)
+			glow.BorderSizePixel = 0
+			glow.ZIndex = 21
+			glow.Parent = pNode
+			addCorner(glow, 99)
+		else
+			-- Cau doc / nang luong phat sang 2 lop
+			pNode.Size = UDim2.fromOffset(12, 12)
+			pNode.BackgroundColor3 = t.Def.Accent
+			addCorner(pNode, 99)
+			addStroke(pNode, lightenCol(t.Def.Accent, 0.40), 1.5)
+			local orb = Instance.new("Frame")
+			orb.Size = UDim2.fromOffset(5, 5)
+			orb.Position = UDim2.fromScale(0.4, 0.38)
+			orb.AnchorPoint = Vector2.new(0.5, 0.5)
+			orb.BackgroundColor3 = Color3.fromRGB(235, 255, 220)
+			orb.BorderSizePixel = 0
+			orb.ZIndex = 21
+			orb.Parent = pNode
+			addCorner(orb, 99)
+		end
 		table.insert(TD.projectiles, {
-			X = t.X, Y = t.Y, Target = target, TX = target.X, TY = target.Y,
+			X = mx, Y = my, Target = target, TX = target.X, TY = target.Y,
 			Speed = t.Def.ProjSpeed or 320, Damage = dmg,
 			Splash = t.Def.Splash, Slow = t.Def.Slow, SlowDur = t.Def.SlowDur,
 			PoisonDps = t.Def.PoisonDps and (t.Def.PoisonDps * t.Level) or nil, PoisonDur = t.Def.PoisonDur,
-			SrcName = t.Def.Name, Color = t.Def.Accent, Node = pNode
+			SrcName = t.Def.Name, SrcTower = t, Color = t.Def.Accent, Node = pNode
 		})
+		-- Cung Thu Cap 3+: Ban them mui ten thu 2 (65% ST); Nhanh Sieu Toc C4+: ban them mui thu 3 (55% ST)
+		if t.Def.Kind == "Arrow" and (t.Level or 1) >= 3 then
+			local extraCount = ((t.Level or 1) >= 4 and t.Branch == "Siêu Tốc") and 2 or 1
+			local used = { [target] = true }
+			for ai = 1, extraCount do
+				local tgtExtra = target
+				for _, oe in ipairs(TD.enemies) do
+					if not used[oe] and not oe.Dead and math.sqrt((oe.X - t.X)^2 + (oe.Y - t.Y)^2) <= t.Range then
+						tgtExtra = oe
+						used[oe] = true
+						break
+					end
+				end
+				local pExtra = pNode:Clone()
+				pExtra.Position = UDim2.fromOffset(mx + math.random(-5, 5), my + math.random(-5, 5))
+				pExtra.Parent = UI.fxLayer
+				table.insert(TD.projectiles, {
+					X = mx, Y = my, Target = tgtExtra, TX = tgtExtra.X, TY = tgtExtra.Y,
+					Speed = (t.Def.ProjSpeed or 320) * (1.04 + ai * 0.04), Damage = dmg * ((ai == 1) and 0.65 or 0.55),
+					SrcName = t.Def.Name, SrcTower = t, Color = t.Def.Accent, Node = pExtra
+				})
+			end
+		end
 	end
 end
 
-local function startNewMatch()
+function FN.saveActiveMatch()
+	if not (TD.active and not TD.over and TD.map) then return end
+	local tList = {}
+	for _, t in ipairs(TD.towers) do
+		table.insert(tList, {
+			gx = t.GX, gy = t.GY, id = t.Def.Id, lv = t.Level, br = t.Branch,
+			tm = t.TargetMode, bm = t.BuffMode, inv = t.Invested,
+			dmg = t.Damage, rng = t.Range, fr = t.FireRate,
+			bd = t.BuffDmg, brt = t.BuffRate, brg = t.BuffRange,
+			rx = t.RallyX, ry = t.RallyY, tdmg = math.floor(t.TotalDmg or 0),
+		})
+	end
+	local trList = {}
+	for _, tr in ipairs(TD.traps) do
+		table.insert(trList, { id = tr.Def.Id, x = tr.X, y = tr.Y, uses = tr.Uses })
+	end
+	saveState.SavedMatch = {
+		mapIdx = saveState.SelectedMap,
+		mapId = TD.map.Id,
+		stage = TD.stage or 1,
+		diff = saveState.Difficulty,
+		wave = TD.wave or 0,
+		gold = math.floor(TD.gold or 0),
+		lives = TD.lives or 20,
+		maxLives = TD.maxLives or 20,
+		kills = TD.kills or 0,
+		speedMult = TD.speedMult or 1,
+		autoWave = TD.autoWave and true or false,
+		towers = tList,
+		traps = trList,
+	}
+	saveData()
+end
+UI.saveActiveMatchFn = FN.saveActiveMatch
+
+function FN.clearSavedMatch()
+	if saveState.SavedMatch ~= nil then
+		saveState.SavedMatch = nil
+		saveData()
+	end
+end
+
+function FN.startNewMatch(keepSaved)
+	if not keepSaved then FN.clearSavedMatch() end
 	TD.map = MAPS[saveState.SelectedMap] or MAPS[1]
 	local maxU = math.clamp(saveState.StageUnlocked[TD.map.Id] or 1, 1, 7)
 	TD.stage = TD.map.Endless and 1 or math.clamp(saveState.SelectedStage or 1, 1, maxU)
 	local diffDef = getDiffDef(saveState.Difficulty)
-	TD.gold = TD.map.StartGold + (TD.stage - 1) * 35 + (saveState.Upgrades.gold or 0) * 40
+	TD.gold = TD.map.StartGold + (diffDef.GoldBonus or 0) + (TD.stage - 1) * 35 + (saveState.Upgrades.gold or 0) * 40
 	TD.lives = (diffDef.Id == "hell") and 1 or (diffDef.Lives + (saveState.Upgrades.lives or 0) * 2)
 	TD.maxLives = TD.lives
 	TD.leaks = 0
 	TD.healCd = 0
+	TD.speedMult = 1
 	TD.wave = 0
+	TD.waveCleared = 0
 	TD.kills = 0
 	TD.waveSpawning = false
 	TD.spawnQueue = {}
@@ -4875,9 +6317,163 @@ local function startNewMatch()
 	updateHUD()
 end
 
-local function goLobby()
+function FN.resumeSavedMatch(sm)
+	if not sm then FN.startNewMatch() return end
+	if sm.mapIdx and MAPS[sm.mapIdx] then saveState.SelectedMap = sm.mapIdx end
+	if sm.stage then saveState.SelectedStage = sm.stage end
+	if sm.diff then saveState.Difficulty = sm.diff end
+	FN.startNewMatch(true)
+	TD.gold = sm.gold or TD.gold
+	TD.lives = sm.lives or TD.lives
+	TD.maxLives = sm.maxLives or TD.maxLives
+	TD.wave = sm.wave or 0
+	TD.kills = sm.kills or 0
+	TD.speedMult = 1
+	TD.autoWave = sm.autoWave and true or false
+	if type(sm.towers) == "table" then
+		for _, st in ipairs(sm.towers) do
+			local tIdx = nil
+			for idx, td in ipairs(TOWERS) do
+				if td.Id == st.id then tIdx = idx break end
+			end
+			if tIdx then
+				local t = buildTowerAt(st.gx, st.gy, tIdx, true)
+				if t then
+					t.Level = st.lv or 1
+					t.Branch = st.br
+					t.TargetMode = st.tm or "First"
+					t.BuffMode = st.bm or "dmg"
+					t.Invested = st.inv or t.Invested
+					t.Damage = st.dmg or t.Damage
+					t.Range = st.rng or t.Range
+					t.FireRate = st.fr or t.FireRate
+					t.BuffDmg = st.bd or t.BuffDmg
+					t.BuffRate = st.brt or t.BuffRate
+					t.BuffRange = st.brg or t.BuffRange
+					t.TotalDmg = st.tdmg or 0
+					if t.Def.Kind == "Barracks" and (t.Level or 1) >= 4 and t.Soldiers and #t.Soldiers < 3 and t.AddSoldierFn then t.AddSoldierFn(0, 10) end
+					if t.LvTag then
+						if t.Level == 4 and (t.Branch == "Hủy Diệt" or t.Branch == "Chiến Binh") then t.LvTag.Text = "C4A"
+						elseif t.Level == 4 and (t.Branch == "Siêu Tốc" or t.Branch == "Bảo Vệ") then t.LvTag.Text = "C4B"
+						else t.LvTag.Text = "C" .. tostring(t.Level) end
+					end
+					if t.BuffAura then t.BuffAura.Size = UDim2.fromOffset(t.Range * 2, t.Range * 2) end
+					if st.rx and st.ry then
+						t.RallyX, t.RallyY = st.rx, st.ry
+						if t.FlagNode and t.FlagNode.Parent then t.FlagNode.Position = UDim2.fromOffset(st.rx, st.ry) end
+						if t.Soldiers then
+							local hpMult = (t.Branch == "Bảo Vệ") and 2.15 or ((t.Branch == "Chiến Binh") and 1.25 or 1.0)
+							for _, s in ipairs(t.Soldiers) do
+								s.MaxHP = math.floor((120 + t.Level * 55) * hpMult)
+								s.HP = s.MaxHP
+								s.TX = st.rx + (s.OX or 0)
+								s.TY = st.ry + (s.OY or 0)
+								if s.Shield and t.Branch == "Bảo Vệ" then s.Shield.Size = UDim2.fromOffset(9, 12) s.Shield.BackgroundColor3 = Color3.fromRGB(82, 218, 246) end
+								if s.Plume and t.Branch == "Chiến Binh" then s.Plume.BackgroundColor3 = Color3.fromRGB(254, 198, 48) end
+							end
+						end
+					end
+					updateTowerVisual(t)
+				end
+			end
+		end
+	end
+	if type(sm.traps) == "table" then
+		for _, trd in ipairs(sm.traps) do
+			local trDef = TRAPS[trd.id]
+			if trDef and trd.x and trd.y then
+				local trNode = GFX.buildTrapSprite(UI.trapLayer, trDef.Id, 8)
+				trNode.Position = UDim2.fromOffset(trd.x, trd.y)
+				table.insert(TD.traps, { Def = trDef, X = trd.x, Y = trd.y, Uses = trd.uses or trDef.Uses, Cd = 0, Node = trNode })
+			end
+		end
+	end
+	FN.refreshAllBuffHalos()
+	updateHUD()
+	showToast("Đã tiếp tục trận từ Đợt " .. tostring(TD.wave) .. "!", THEME.TextGreen, 2.2)
+end
+
+function FN.promptResumeOrRestart(sm)
+	if UI.resumeOverlay and UI.resumeOverlay.Parent then UI.resumeOverlay:Destroy() end
+	local ov = Instance.new("TextButton")
+	ov.Size = UDim2.fromScale(1, 1)
+	ov.BackgroundColor3 = Color3.fromRGB(6, 8, 18)
+	ov.BackgroundTransparency = 0.40
+	ov.Text = ""
+	ov.AutoButtonColor = false
+	ov.Active = true
+	ov.Modal = true
+	ov.BorderSizePixel = 0
+	ov.ZIndex = 62
+	ov.Parent = mainFrame
+	addCorner(ov, 14)
+
+	local box = Instance.new("TextButton")
+	box.Size = UDim2.fromOffset(416, 178)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.BackgroundColor3 = Color3.fromRGB(22, 26, 48)
+	box.Text = ""
+	box.AutoButtonColor = false
+	box.Active = true
+	box.Modal = true
+	box.BorderSizePixel = 0
+	box.ZIndex = 63
+	box.Parent = ov
+	addCorner(box, 14)
+	addStroke(box, THEME.TextGold, 2.2)
+
+	local ttl = Instance.new("TextLabel")
+	ttl.Size = UDim2.new(1, -24, 0, 26)
+	ttl.Position = UDim2.fromOffset(12, 14)
+	ttl.BackgroundTransparency = 1
+	ttl.Text = "TIẾP TỤC TRẬN ĐANG CHƠI?"
+	ttl.TextColor3 = THEME.TextGold
+	ttl.Font = THEME.FontHead
+	ttl.TextSize = 15
+	ttl.ZIndex = 64
+	ttl.Parent = box
+
+	local mpName = (MAPS[sm.mapIdx] and MAPS[sm.mapIdx].Name) or "Bản đồ"
+	local stTxt = (MAPS[sm.mapIdx] and MAPS[sm.mapIdx].Endless) and "Vô Tận" or ("Ải " .. tostring(sm.stage or 1))
+	local tCnt = (type(sm.towers) == "table") and #sm.towers or 0
+	local info = Instance.new("TextLabel")
+	info.Size = UDim2.new(1, -28, 0, 56)
+	info.Position = UDim2.fromOffset(14, 46)
+	info.BackgroundTransparency = 1
+	info.Text = string.format("%s (%s) • Đợt %d\nMáu: %d/%d • Vàng: %sV • Tháp: %d", mpName, stTxt, sm.wave or 0, sm.lives or 20, sm.maxLives or 20, formatNum(sm.gold or 0), tCnt)
+	info.TextColor3 = THEME.TextMain
+	info.Font = THEME.FontBody
+	info.TextSize = 12
+	info.TextWrapped = true
+	info.ZIndex = 64
+	info.Parent = box
+
+	local contB = makeArcadeBtn(box, "TIẾP TỤC", UDim2.fromOffset(180, 40), UDim2.fromOffset(18, 118), Color3.fromRGB(54, 214, 88), Color3.fromRGB(22, 146, 52), 10, { TextSize = 13, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 64, Depth = 4 })
+	local newB  = makeArcadeBtn(box, "CHƠI LẠI TỪ ĐẦU", UDim2.fromOffset(180, 40), UDim2.fromOffset(218, 118), Color3.fromRGB(42, 172, 242), Color3.fromRGB(18, 92, 198), 10, { TextSize = 13, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 64, Depth = 4 })
+
+	contB.MouseButton1Click:Connect(function()
+		ov:Destroy()
+		UI.resumeOverlay = nil
+		FN.resumeSavedMatch(sm)
+	end)
+	newB.MouseButton1Click:Connect(function()
+		ov:Destroy()
+		UI.resumeOverlay = nil
+		FN.startNewMatch()
+	end)
+	ov.MouseButton1Click:Connect(function()
+		ov:Destroy()
+		UI.resumeOverlay = nil
+	end)
+	UI.resumeOverlay = ov
+end
+
+function FN.goLobby()
+	if TD.active and not TD.over then FN.saveActiveMatch() end
 	TD.active = false
 	TD.paused = false
+	TD.rallyTower = nil
 	TD.over = false
 	if UI.pauseOverlay then UI.pauseOverlay.Visible = false end
 	UI.hudGroup.Visible = false
@@ -4920,10 +6516,10 @@ UI.upClose.MouseButton1Click:Connect(function()
 	updateHUD()
 end)
 
-local function applyTowerUpgrade(branchName)
+function FN.applyTowerUpgrade(branchName)
 	local t = TD.selectedTower
 	if not t then return end
-	local cost = (t.Level >= 3) and (320 + (t.Level - 2) * 260) or math.floor(t.Def.UpgradeCost * t.Level)
+	local cost = (t.Level >= 3) and (260 + (t.Level - 2) * 210) or math.floor(t.Def.UpgradeCost * t.Level)
 	if TD.gold < cost then
 		showToast("Cần " .. formatNum(cost) .. " Vàng để nâng cấp!", THEME.TextRed, 2.0)
 		return
@@ -4932,62 +6528,332 @@ local function applyTowerUpgrade(branchName)
 	t.Invested += cost
 	local wasLv3Evo = (t.Level == 3 and not t.Branch and branchName ~= nil)
 	t.Level += 1
-	if wasLv3Evo and branchName == "Hủy Diệt" then
+	if wasLv3Evo and branchName == "Chiến Binh" then
+		t.Branch = "Chiến Binh"
+		t.Damage = t.Damage * 1.65
+		t.FireRate = math.max(0.45, t.FireRate * 0.78)
+		t.LvTag.Text = "C4A"
+	elseif wasLv3Evo and branchName == "Bảo Vệ" then
+		t.Branch = "Bảo Vệ"
+		t.Damage = t.Damage * 1.20
+		t.Range = t.Range * 1.12
+		t.LvTag.Text = "C4B"
+	elseif wasLv3Evo and branchName == "Hủy Diệt" then
 		t.Branch = "Hủy Diệt"
-		t.Damage = t.Damage * 1.85
-		t.Range = t.Range * 1.10
+		t.Damage = t.Damage * 1.50
+		t.Range = t.Range * 1.08
+		if t.Def.Kind == "Laser" then t.FireRate = math.min(t.FireRate, 0.28) end
 		if t.Def.Kind == "Buff" then
-			t.BuffDmg = math.min(0.95, (t.BuffDmg or 0.28) + 0.14)
-			t.BuffRange = math.min(0.85, (t.BuffRange or 0.24) + 0.14)
+			t.BuffDmg = math.min(0.65, (t.BuffDmg or 0.20) + 0.10)
+			t.BuffRange = math.min(0.60, (t.BuffRange or 0.18) + 0.10)
 		end
 		t.LvTag.Text = "C4A"
 	elseif wasLv3Evo and branchName == "Siêu Tốc" then
 		t.Branch = "Siêu Tốc"
-		t.Damage = t.Damage * 1.32
-		t.Range = t.Range * 1.25
-		t.FireRate = math.max(0.18, t.FireRate * 0.65)
+		t.Damage = t.Damage * 1.18
+		t.Range = t.Range * 1.16
+		t.FireRate = math.max(0.14, t.FireRate * 0.74)
+		if t.Def.Kind == "Laser" then t.FireRate = math.min(t.FireRate, 0.22) end
 		if t.Def.Kind == "Buff" then
-			t.BuffRate = math.min(0.55, (t.BuffRate or 0.20) + 0.10)
-			t.BuffRange = math.min(0.85, (t.BuffRange or 0.24) + 0.10)
+			t.BuffRate = math.min(0.42, (t.BuffRate or 0.14) + 0.08)
+			t.BuffRange = math.min(0.60, (t.BuffRange or 0.18) + 0.08)
 		end
 		t.LvTag.Text = "C4B"
 	elseif t.Level > 3 then
-		t.Damage = t.Damage * 1.25
-		t.Range = math.min(240, t.Range + 4)
+		t.Damage = t.Damage * 1.18
+		t.Range = math.min(math.max(230, (t.Def.Range or 150) + 80), t.Range + 3)
 		if t.Def.Kind == "Buff" then
-			t.BuffDmg = math.min(0.95, (t.BuffDmg or 0.28) + 0.05)
-			t.BuffRange = math.min(0.85, (t.BuffRange or 0.24) + 0.05)
+			t.BuffDmg = math.min(0.65, (t.BuffDmg or 0.20) + 0.04)
+			t.BuffRange = math.min(0.60, (t.BuffRange or 0.18) + 0.04)
 		end
 		t.LvTag.Text = "C" .. tostring(t.Level)
 	else
-		t.Damage = t.Damage * 1.52
-		t.Range = t.Range * 1.12
-		t.FireRate = math.max(0.25, t.FireRate * 0.88)
+		t.Damage = t.Damage * 1.35
+		t.Range = t.Range * 1.08
+		t.FireRate = math.max((t.Def.FireRate <= 0.15) and 0.08 or 0.16, t.FireRate * 0.92)
 		if t.Def.Kind == "Buff" then
-			t.BuffDmg = (t.BuffDmg or 0.28) + 0.08
-			t.BuffRange = (t.BuffRange or 0.24) + 0.08
-			t.BuffRate = (t.BuffRate or 0.20) + 0.06
+			t.BuffDmg = (t.BuffDmg or 0.20) + 0.06
+			t.BuffRange = (t.BuffRange or 0.18) + 0.06
+			t.BuffRate = (t.BuffRate or 0.14) + 0.04
 		end
 		t.LvTag.Text = "C" .. tostring(t.Level)
 	end
 	if t.Level >= 3 then addQuestProg("tier3", 1) end
 	if t.BuffAura then t.BuffAura.Size = UDim2.fromOffset(t.Range * 2, t.Range * 2) end
+	if t.Soldiers then
+		if (t.Level or 1) >= 4 and #t.Soldiers < 3 and t.AddSoldierFn then t.AddSoldierFn(0, 10) end
+		local hpMult = (t.Branch == "Bảo Vệ") and 2.15 or ((t.Branch == "Chiến Binh") and 1.25 or 1.0)
+		for _, s in ipairs(t.Soldiers) do
+			s.MaxHP = math.floor((120 + t.Level * 55) * hpMult)
+			if s.Shield and t.Branch == "Bảo Vệ" then s.Shield.Size = UDim2.fromOffset(9, 12) s.Shield.BackgroundColor3 = Color3.fromRGB(82, 218, 246) end
+			if s.Plume and t.Branch == "Chiến Binh" then s.Plume.BackgroundColor3 = Color3.fromRGB(254, 198, 48) end
+			if s.Alive then
+				s.HP = s.MaxHP
+				if s.HpBar then s.HpBar.Size = UDim2.fromOffset(18, 3) end
+			end
+		end
+	end
 	updateTowerVisual(t)
-	playSfx("upgrade", 1.0)
-	spawnExplosionRing(t.X, t.Y, 28, THEME.TextGold)
+	FN.spawnExplosionRing(t.X, t.Y, 30, THEME.TextGold)
+	FN.spawnHitSparks(t.X, t.Y, THEME.TextGold, 5)
+	FN.refreshAllBuffHalos()
+	local rem = (t.PendingMulti and t.PendingMulti > 1) and (t.PendingMulti - 1) or 0
+	t.PendingMulti = nil
+	if rem > 0 then
+		FN.applyTowerUpgradeMulti(rem)
+		return
+	end
+	FN.saveActiveMatch()
 	showToast("Đã nâng " .. t.Def.Name .. " lên Cấp " .. t.Level .. (branchName and (" (" .. branchName .. ")") or "") .. "!", THEME.TextGreen, 2.0)
 	updateHUD()
 end
 
-UI.upgBtn.MouseButton1Click:Connect(function() applyTowerUpgrade(nil) end)
-UI.evoABtn.MouseButton1Click:Connect(function() applyTowerUpgrade("Hủy Diệt") end)
-UI.evoBBtn.MouseButton1Click:Connect(function() applyTowerUpgrade("Siêu Tốc") end)
+function FN.applyTowerUpgradeMulti(count)
+	local n = count or 5
+	local t = TD.selectedTower
+	if not t then return end
+	local totalCost = FN.getMultiUpgradeCost(t, n)
+	if TD.gold < totalCost then
+		showToast("Cần " .. formatNum(totalCost) .. " Vàng để nâng nhanh x" .. tostring(n) .. "!", THEME.TextRed, 2.0)
+		return
+	end
+	-- Neu chua chon nhanh tien hoa (Cap 1..3) ma nang vuot qua Cap 3 -> dung o Cap 3 de hien nut HUY DIET / SIEU TOC truoc
+	if (t.Level or 1) <= 3 and not t.Branch and ((t.Level or 1) + n) >= 4 then
+		local preSteps = 3 - (t.Level or 1)
+		if preSteps > 0 then
+			local preCost = FN.getMultiUpgradeCost(t, preSteps)
+			TD.gold -= preCost
+			t.Invested += preCost
+			for _ = 1, preSteps do
+				t.Level += 1
+				t.Damage = t.Damage * 1.35
+				t.Range = t.Range * 1.08
+				t.FireRate = math.max((t.Def.FireRate <= 0.15) and 0.08 or 0.16, t.FireRate * 0.92)
+				if t.Def.Kind == "Buff" then
+					t.BuffDmg = (t.BuffDmg or 0.20) + 0.06
+					t.BuffRange = (t.BuffRange or 0.18) + 0.06
+					t.BuffRate = (t.BuffRate or 0.14) + 0.04
+				end
+			end
+			t.LvTag.Text = "C3"
+			if t.BuffAura then t.BuffAura.Size = UDim2.fromOffset(t.Range * 2, t.Range * 2) end
+			updateTowerVisual(t)
+			FN.refreshAllBuffHalos()
+		end
+		t.PendingMulti = n - preSteps
+		FN.spawnExplosionRing(t.X, t.Y, 28, THEME.TextGold)
+		showToast("Hãy chọn nhánh tiến hóa để hoàn tất x" .. tostring(n) .. "!", THEME.TextGold, 2.2)
+		updateHUD()
+		return
+	end
+	TD.gold -= totalCost
+	t.Invested += totalCost
+	for _ = 1, n do
+		local wasEvo = (t.Level == 3 and not t.Branch)
+		t.Level += 1
+		if wasEvo then
+			t.Branch = (t.Def.Kind == "Barracks") and "Chiến Binh" or "Hủy Diệt"
+			t.Damage = t.Damage * ((t.Def.Kind == "Barracks") and 1.65 or 1.50)
+			t.Range = t.Range * 1.08
+			if t.Def.Kind == "Laser" then t.FireRate = math.min(t.FireRate, 0.28) end
+			if t.Def.Kind == "Barracks" then t.FireRate = math.max(0.45, t.FireRate * 0.78) end
+			if t.Def.Kind == "Buff" then
+				t.BuffDmg = math.min(0.65, (t.BuffDmg or 0.20) + 0.10)
+				t.BuffRange = math.min(0.60, (t.BuffRange or 0.18) + 0.10)
+			end
+		elseif t.Level <= 3 then
+			t.Damage = t.Damage * 1.35
+			t.Range = t.Range * 1.08
+			t.FireRate = math.max((t.Def.FireRate <= 0.15) and 0.08 or 0.16, t.FireRate * 0.92)
+			if t.Def.Kind == "Buff" then
+				t.BuffDmg = (t.BuffDmg or 0.20) + 0.06
+				t.BuffRange = (t.BuffRange or 0.18) + 0.06
+				t.BuffRate = (t.BuffRate or 0.14) + 0.04
+			end
+		else
+			t.Damage = t.Damage * 1.18
+			t.Range = math.min(math.max(230, (t.Def.Range or 150) + 80), t.Range + 3)
+			if t.Def.Kind == "Buff" then
+				t.BuffDmg = math.min(0.65, (t.BuffDmg or 0.20) + 0.04)
+				t.BuffRange = math.min(0.60, (t.BuffRange or 0.18) + 0.04)
+			end
+		end
+		if t.Level >= 4 and t.Def.Kind == "Barracks" and t.Soldiers and #t.Soldiers < 3 and t.AddSoldierFn then
+			t.AddSoldierFn(0, 10)
+		end
+	end
+	if t.Level >= 3 then addQuestProg("tier3", 1) end
+	t.LvTag.Text = "C" .. tostring(t.Level)
+	if t.BuffAura then t.BuffAura.Size = UDim2.fromOffset(t.Range * 2, t.Range * 2) end
+	if t.Soldiers then
+		local hpMult = (t.Branch == "Bảo Vệ") and 2.15 or ((t.Branch == "Chiến Binh") and 1.25 or 1.0)
+		for _, s in ipairs(t.Soldiers) do
+			s.MaxHP = math.floor((120 + t.Level * 55) * hpMult)
+			if s.Alive then s.HP = s.MaxHP if s.HpBar then s.HpBar.Size = UDim2.fromOffset(18, 3) end end
+		end
+	end
+	updateTowerVisual(t)
+	FN.spawnExplosionRing(t.X, t.Y, (n >= 10) and 42 or 36, THEME.TextGold)
+	FN.spawnHitSparks(t.X, t.Y, THEME.TextGold, (n >= 10) and 8 or 6)
+	FN.refreshAllBuffHalos()
+	FN.saveActiveMatch()
+	showToast("Nâng nhanh " .. t.Def.Name .. " x" .. tostring(n) .. " → C" .. tostring(t.Level) .. "!", THEME.TextGold, 2.0)
+	updateHUD()
+end
+
+function FN.spawnLootDrop(x, y, isBoss)
+	TD.drops = TD.drops or {}
+	local nowT = os.clock()
+	if #TD.drops >= 3 then return end
+	if (not isBoss) and TD.lastDropAt and (nowT - TD.lastDropAt < 8.0) then return end
+	TD.lastDropAt = nowT
+	local isSkill = isBoss and (math.random(1, 100) <= 38) or (math.random(1, 100) <= 18)
+
+	-- Hop Qua 3D co nap, day ruy-bang chu thap, no dinh & hao quang lap lanh
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(30, 30)
+	btn.Position = UDim2.fromOffset(x, y)
+	btn.AnchorPoint = Vector2.new(0.5, 0.5)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.ZIndex = 28
+	btn.Parent = UI.fxLayer
+
+	-- Bong do mem & vong hao quang duoi hop qua
+	local halo = Instance.new("Frame")
+	halo.Size = UDim2.fromOffset(32, 16)
+	halo.Position = UDim2.new(0.5, 0, 0.86, 0)
+	halo.AnchorPoint = Vector2.new(0.5, 0.5)
+	halo.BackgroundColor3 = isSkill and Color3.fromRGB(178, 86, 255) or Color3.fromRGB(255, 208, 64)
+	halo.BackgroundTransparency = 0.55
+	halo.BorderSizePixel = 0
+	halo.ZIndex = 27
+	halo.Parent = btn
+	addCorner(halo, 99)
+
+	-- Than hop qua 3D
+	local bodyCol1 = isSkill and Color3.fromRGB(158, 62, 232) or Color3.fromRGB(224, 54, 62)
+	local bodyCol2 = isSkill and Color3.fromRGB(92, 28, 162) or Color3.fromRGB(152, 24, 34)
+	local ribCol   = isSkill and Color3.fromRGB(108, 242, 255) or Color3.fromRGB(255, 214, 68)
+	local boxBody = Instance.new("Frame")
+	boxBody.Size = UDim2.fromOffset(22, 17)
+	boxBody.Position = UDim2.new(0.5, 0, 0.62, 0)
+	boxBody.AnchorPoint = Vector2.new(0.5, 0.5)
+	boxBody.BackgroundColor3 = bodyCol1
+	boxBody.BorderSizePixel = 0
+	boxBody.ZIndex = 28
+	boxBody.Parent = btn
+	addCorner(boxBody, 4)
+	addStroke(boxBody, THEME.Outline, 1.5)
+	addGradient(boxBody, bodyCol1, bodyCol2, 90)
+
+	-- Ruy-bang doc & ngang tren than hop
+	local ribV = Instance.new("Frame")
+	ribV.Size = UDim2.new(0, 5, 1, 0)
+	ribV.Position = UDim2.fromScale(0.5, 0.5)
+	ribV.AnchorPoint = Vector2.new(0.5, 0.5)
+	ribV.BackgroundColor3 = ribCol
+	ribV.BorderSizePixel = 0
+	ribV.ZIndex = 29
+	ribV.Parent = boxBody
+
+	local ribH = Instance.new("Frame")
+	ribH.Size = UDim2.new(1, 0, 0, 4)
+	ribH.Position = UDim2.fromScale(0.5, 0.52)
+	ribH.AnchorPoint = Vector2.new(0.5, 0.5)
+	ribH.BackgroundColor3 = ribCol
+	ribH.BorderSizePixel = 0
+	ribH.ZIndex = 29
+	ribH.Parent = boxBody
+
+	-- Nap hop qua noi khoi phia tren
+	local lid = Instance.new("Frame")
+	lid.Size = UDim2.fromOffset(25, 7)
+	lid.Position = UDim2.new(0.5, 0, 0.28, 0)
+	lid.AnchorPoint = Vector2.new(0.5, 0.5)
+	lid.BackgroundColor3 = lightenCol(bodyCol1, 0.14)
+	lid.BorderSizePixel = 0
+	lid.ZIndex = 30
+	lid.Parent = btn
+	addCorner(lid, 3)
+	addStroke(lid, THEME.Outline, 1.4)
+	local lidRib = Instance.new("Frame")
+	lidRib.Size = UDim2.new(0, 5, 1, 0)
+	lidRib.Position = UDim2.fromScale(0.5, 0.5)
+	lidRib.AnchorPoint = Vector2.new(0.5, 0.5)
+	lidRib.BackgroundColor3 = ribCol
+	lidRib.BorderSizePixel = 0
+	lidRib.ZIndex = 31
+	lidRib.Parent = lid
+
+	-- No doi ruy-bang tren dinh nap
+	for _, side in ipairs({-1, 1}) do
+		local bow = Instance.new("Frame")
+		bow.Size = UDim2.fromOffset(8, 5)
+		bow.Position = UDim2.new(0.5, side * 4, 0.11, 0)
+		bow.AnchorPoint = Vector2.new(0.5, 0.5)
+		bow.Rotation = side * -22
+		bow.BackgroundColor3 = ribCol
+		bow.BorderSizePixel = 0
+		bow.ZIndex = 31
+		bow.Parent = btn
+		addCorner(bow, 99)
+		addStroke(bow, THEME.Outline, 1.0)
+	end
+
+	local dropObj = { Node = btn, Life = 9.0, IsSkill = isSkill, IsBoss = isBoss, X = x, Y = y, Collected = false }
+	table.insert(TD.drops, dropObj)
+	btn.MouseButton1Click:Connect(function()
+		if dropObj.Collected or not TD.active then return end
+		dropObj.Collected = true
+		FN.spawnExplosionRing(x, y, 28, isSkill and THEME.TextPurple or THEME.TextGold)
+		FN.spawnHitSparks(x, y, ribCol, 6)
+		if isSkill then
+			local pool = { {k="meteor", n="Thiên Thạch"}, {k="bliz", n="Bão Tuyết"}, {k="void", n="Hố Đen"} }
+			local pick = pool[math.random(1, #pool)]
+			saveState.SkillStock[pick.k] = (saveState.SkillStock[pick.k] or 0) + 1
+			saveData()
+			spawnFloatingText(x, y - 10, "+1 " .. pick.n .. "!", THEME.TextPurple)
+		else
+			local gVal = (isBoss and 130 or 65) + (TD.wave or 1) * 10
+			TD.gold += gVal
+			spawnFloatingText(x, y - 10, "+" .. formatNum(gVal) .. "V!", THEME.TextGold)
+		end
+		if btn and btn.Parent then btn:Destroy() end
+		updateHUD()
+	end)
+end
+
+UI.upgBtn.MouseButton1Click:Connect(function() FN.applyTowerUpgrade(nil) end)
+if UI.upg5Btn then UI.upg5Btn.MouseButton1Click:Connect(function() FN.applyTowerUpgradeMulti(5) end) end
+if UI.upg10Btn then UI.upg10Btn.MouseButton1Click:Connect(function() FN.applyTowerUpgradeMulti(10) end) end
+UI.evoABtn.MouseButton1Click:Connect(function()
+	local t = TD.selectedTower
+	FN.applyTowerUpgrade((t and t.Def.Kind == "Barracks") and "Chiến Binh" or "Hủy Diệt")
+end)
+UI.evoBBtn.MouseButton1Click:Connect(function()
+	local t = TD.selectedTower
+	FN.applyTowerUpgrade((t and t.Def.Kind == "Barracks") and "Bảo Vệ" or "Siêu Tốc")
+end)
+
+UI.rallyBtn.MouseButton1Click:Connect(function()
+	local t = TD.selectedTower
+	if not t or t.Def.Kind ~= "Barracks" then return end
+	TD.rallyTower = t
+	TD.selectedTower = nil
+	TD.pendingCell = nil
+	UI.upgradePopup.Visible = false
+	showToast("Chạm vào ô ĐƯỜNG ĐI trong vòng tầm để cắm cờ lính!", THEME.TextGold, 2.4)
+	updateHUD()
+end)
 
 UI.targetBtn.MouseButton1Click:Connect(function()
 	local t = TD.selectedTower
-	if not t then return end
+	if not t or t.Def.Kind == "Barracks" then return end
 	if t.Def.Kind == "Buff" then
 		t.BuffMode = (t.BuffMode == "range") and "dmg" or "range"
+		FN.refreshAllBuffHalos()
 		if t.BuffAura then
 			t.BuffAura.BackgroundColor3 = (t.BuffMode == "range") and Color3.fromRGB(64, 198, 232) or Color3.fromRGB(232, 196, 64)
 		end
@@ -5007,7 +6873,7 @@ UI.autoBtn.MouseButton1Click:Connect(function()
 end)
 
 
-local function openPermUpgrades()
+function FN.openPermUpgrades()
 	for _, ch in ipairs(UI.pmList:GetChildren()) do
 		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
 	end
@@ -5019,7 +6885,7 @@ local function openPermUpgrades()
 	tabRow.Parent = UI.pmList
 	local function openStarShop()
 		for _, ch in ipairs(UI.pmList:GetChildren()) do if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end end
-		UI.pmTitle.Text = "CỬA HÀNG  •  " .. formatNum(saveState.Stars) .. " Sao"
+		UI.pmTitle.Text = "CỬA HÀNG  •  " .. formatNum(saveState.Stars) .. " Vàng"
 
 		local sc = Instance.new("ScrollingFrame")
 		sc.Size = UDim2.new(1, 0, 0, 260)
@@ -5082,11 +6948,11 @@ local function openPermUpgrades()
 			ds.ZIndex = 54
 			ds.Parent = row
 
-			local buyB = makeArcadeBtn(row, "MUA (" .. tostring(it.Cost) .. " Sao)", UDim2.fromOffset(118, 34), UDim2.new(1, -126, 0, 9),
+			local buyB = makeArcadeBtn(row, "MUA (" .. tostring(it.Cost) .. " Vàng)", UDim2.fromOffset(118, 34), UDim2.new(1, -126, 0, 9),
 				Color3.fromRGB(64, 194, 92), Color3.fromRGB(28, 134, 58), 8, { TextSize = 10, ZIndex = 54, Depth = 3 })
 			buyB.MouseButton1Click:Connect(function()
 				if saveState.Stars < it.Cost then
-					showToast("Cần " .. tostring(it.Cost) .. " Sao để mua " .. it.Name .. "!", THEME.TextRed, 1.8)
+					showToast("Cần " .. tostring(it.Cost) .. " Vàng để mua " .. it.Name .. "!", THEME.TextRed, 1.8)
 					return
 				end
 				saveState.Stars -= it.Cost
@@ -5096,11 +6962,10 @@ local function openPermUpgrades()
 					saveState.SkillStock[it.Id] = (saveState.SkillStock[it.Id] or 0) + 1
 				end
 				saveData()
-				playSfx("upgrade", 1.1)
 				refreshLobbyStats()
 				local newQty = (it.Kind == "bag") and (saveState.Bag[it.Id] or 0) or (saveState.SkillStock[it.Id] or 0)
 				nm.Text = it.Name .. "  •  Đang có: x" .. tostring(newQty)
-				UI.pmTitle.Text = "CỬA HÀNG  •  " .. formatNum(saveState.Stars) .. " Sao"
+				UI.pmTitle.Text = "CỬA HÀNG  •  " .. formatNum(saveState.Stars) .. " Vàng"
 			end)
 		end
 		UI.pmOverlay.Visible = true
@@ -5116,7 +6981,7 @@ local function openPermUpgrades()
 		backR.ZIndex = 53
 		backR.Parent = UI.pmList
 		local bkBtn = makeArcadeBtn(backR, "QUAY LẠI CÂY KỸ NĂNG", UDim2.fromOffset(220, 28), UDim2.new(0.5, -110, 0, 2), Color3.fromRGB(54, 148, 212), Color3.fromRGB(30, 86, 174), 8, { TextSize = 11, ZIndex = 54, Depth = 3 })
-		bkBtn.MouseButton1Click:Connect(openPermUpgrades)
+		bkBtn.MouseButton1Click:Connect(FN.openPermUpgrades)
 		for _, sk in ipairs(TD_SKINS) do
 			local owned = (saveState.OwnedSkins[sk.Id] == true)
 			local eq = (saveState.EquippedSkin == sk.Id)
@@ -5162,16 +7027,15 @@ local function openPermUpgrades()
 					saveState.EquippedSkin = sk.Id
 					saveData()
 					showToast("Đã trang bị Skin: " .. sk.Name, THEME.TextGreen, 2.0)
-					openPermUpgrades()
+					FN.openPermUpgrades()
 				elseif saveState.Stars >= sk.Cost then
 					saveState.Stars -= sk.Cost
 					saveState.OwnedSkins[sk.Id] = true
 					saveState.EquippedSkin = sk.Id
 					saveData()
-					playSfx("upgrade", 1.1)
 					refreshLobbyStats()
 					showToast("Đã mở khóa Skin: " .. sk.Name .. "!", THEME.TextGold, 2.5)
-					openPermUpgrades()
+					FN.openPermUpgrades()
 				else
 					showToast("Cần " .. sk.Cost .. " Sao để mở Skin này!", THEME.TextRed, 2.0)
 				end
@@ -5232,26 +7096,507 @@ local function openPermUpgrades()
 			saveState.Stars -= cost
 			saveState.Upgrades[u.Key] = lv + 1
 			saveData()
-			playSfx("upgrade", 1.0)
 			refreshLobbyStats()
-			openPermUpgrades()
+			FN.openPermUpgrades()
 		end)
 	end
 	UI.pmOverlay.Visible = true
 end
 
+-- Modal Nang Cap Sat Thuong Vinh Vien cho tung Thap (co do hoa thap dung tren be nang cap 3D)
+function FN.openTowerUpgradeModal(tabName)
+	local activeTab = (tabName == "skill") and "skill" or "tower"
+	for _, ch in ipairs(UI.pmList:GetChildren()) do
+		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
+	end
+	UI.pmTitle.Text = ((activeTab == "tower") and "NÂNG CẤP THÁP" or "NÂNG CẤP KỸ NĂNG") .. " (TỐI ĐA C100)  •  " .. formatNum(saveState.Stars) .. " Vàng"
+
+	-- Thanh 2 Tab chuyen doi qua lai: NANG CAP THAP | NANG CAP KY NANG
+	local tabBar = Instance.new("Frame")
+	tabBar.Size = UDim2.new(1, 0, 0, 32)
+	tabBar.BackgroundTransparency = 1
+	tabBar.ZIndex = 53
+	tabBar.Parent = UI.pmList
+
+	local tTabBtn = makeArcadeBtn(
+		tabBar, "NÂNG CẤP THÁP (C100)",
+		UDim2.new(0.49, 0, 0, 28), UDim2.fromOffset(0, 2),
+		(activeTab == "tower") and Color3.fromRGB(56, 178, 232) or Color3.fromRGB(46, 52, 82),
+		(activeTab == "tower") and Color3.fromRGB(28, 108, 186) or Color3.fromRGB(28, 32, 54),
+		8, { TextSize = 11, ZIndex = 54, Depth = 3, Stroke = (activeTab == "tower") and 2.0 or 1.3 }
+	)
+	local sTabBtn = makeArcadeBtn(
+		tabBar, "NÂNG CẤP KỸ NĂNG (C100)",
+		UDim2.new(0.49, 0, 0, 28), UDim2.new(0.51, 0, 0, 2),
+		(activeTab == "skill") and Color3.fromRGB(168, 72, 232) or Color3.fromRGB(46, 52, 82),
+		(activeTab == "skill") and Color3.fromRGB(108, 36, 178) or Color3.fromRGB(28, 32, 54),
+		8, { TextSize = 11, ZIndex = 54, Depth = 3, Stroke = (activeTab == "skill") and 2.0 or 1.3 }
+	)
+	tTabBtn.MouseButton1Click:Connect(function() FN.openTowerUpgradeModal("tower") end)
+	sTabBtn.MouseButton1Click:Connect(function() FN.openTowerUpgradeModal("skill") end)
+
+	local sc = Instance.new("ScrollingFrame")
+	sc.Size = UDim2.new(1, 0, 0, 222)
+	sc.BackgroundTransparency = 1
+	sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 5
+	sc.ScrollBarImageColor3 = THEME.TextGold
+	sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sc.ZIndex = 53
+	sc.Parent = UI.pmList
+	local lay = Instance.new("UIListLayout")
+	lay.Padding = UDim.new(0, 6)
+	lay.Parent = sc
+
+	local function calcPermCost(lv)
+		return 20 + lv * 10
+	end
+	local function calcPermCostN(lv, n)
+		local tot, steps = 0, math.min(n, 100 - lv)
+		for k = 0, steps - 1 do tot += calcPermCost(lv + k) end
+		return tot, steps
+	end
+
+	if activeTab == "tower" then
+		local pedUrl = getMapImageAsset("icon_upg_pedestal")
+		for _, tw in ipairs(TOWERS) do
+			local lv = (saveState.TowerUpgrades and saveState.TowerUpgrades[tw.Id]) or 0
+			local isBuff = (tw.Kind == "Buff")
+
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, -8, 0, 62)
+			row.BackgroundColor3 = Color3.fromRGB(26, 30, 56)
+			row.BorderSizePixel = 0
+			row.ZIndex = 53
+			row.Parent = sc
+			addCorner(row, 10)
+			addStroke(row, tw.BaseCol, 1.7)
+			addGradient(row, Color3.fromRGB(36, 40, 78), Color3.fromRGB(18, 20, 42), 90)
+
+			local stageBox = Instance.new("Frame")
+			stageBox.Size = UDim2.fromOffset(58, 52)
+			stageBox.Position = UDim2.fromOffset(6, 5)
+			stageBox.BackgroundColor3 = Color3.fromRGB(16, 19, 38)
+			stageBox.BorderSizePixel = 0
+			stageBox.ZIndex = 54
+			stageBox.Parent = row
+			addCorner(stageBox, 8)
+			addStroke(stageBox, Color3.fromRGB(78, 86, 134), 1.3)
+
+			if pedUrl then
+				local ped = Instance.new("ImageLabel")
+				ped.Size = UDim2.fromOffset(54, 40)
+				ped.Position = UDim2.new(0.5, 0, 1, -2)
+				ped.AnchorPoint = Vector2.new(0.5, 1)
+				ped.BackgroundTransparency = 1
+				ped.Image = pedUrl
+				ped.ImageTransparency = 0.15
+				ped.ScaleType = Enum.ScaleType.Fit
+				ped.ZIndex = 54
+				ped.Parent = stageBox
+			end
+
+			local twHolder = Instance.new("Frame")
+			twHolder.Size = UDim2.fromOffset(36, 36)
+			twHolder.Position = UDim2.fromScale(0.5, 0.44)
+			twHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+			twHolder.BackgroundTransparency = 1
+			twHolder.ZIndex = 56
+			twHolder.Parent = stageBox
+			GFX.buildTowerSprite(twHolder, tw, 34, 56)
+
+			local lvBadge = Instance.new("TextLabel")
+			lvBadge.Size = UDim2.fromOffset(34, 13)
+			lvBadge.Position = UDim2.new(1, -2, 0, 2)
+			lvBadge.AnchorPoint = Vector2.new(1, 0)
+			lvBadge.BackgroundColor3 = Color3.fromRGB(22, 24, 46)
+			lvBadge.BorderSizePixel = 0
+			lvBadge.Text = "C" .. tostring(lv)
+			lvBadge.TextColor3 = THEME.TextGold
+			lvBadge.Font = Enum.Font.GothamBlack
+			lvBadge.TextSize = 8
+			lvBadge.ZIndex = 60
+			lvBadge.Parent = stageBox
+			addCorner(lvBadge, 4)
+			addStroke(lvBadge, THEME.TextGold, 1.0)
+
+			local nm = Instance.new("TextLabel")
+			nm.Size = UDim2.fromOffset(210, 18)
+			nm.Position = UDim2.fromOffset(72, 5)
+			nm.BackgroundTransparency = 1
+			nm.Text = tw.Name .. "  •  Cấp " .. tostring(lv) .. "/100"
+			nm.TextColor3 = THEME.TextGold
+			nm.Font = THEME.FontHead
+			nm.TextSize = 11
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.ZIndex = 54
+			nm.Parent = row
+
+			local function getBonusStr(curLv)
+				if isBuff then
+					local curB = curLv * 3
+					return (curLv >= 100) and ("Buff vĩnh viễn: +" .. curB .. "% (TỐI ĐA)") or ("Buff vĩnh viễn: +" .. curB .. "% → +" .. (curB + 3) .. "%")
+				else
+					local curD = math.floor(tw.Damage * (1 + curLv * 0.08) + 0.5)
+					local nxtD = math.floor(tw.Damage * (1 + (curLv + 1) * 0.08) + 0.5)
+					return (curLv >= 100) and ("ST gốc: " .. formatNum(curD) .. " (+" .. (curLv * 8) .. "% TỐI ĐA)") or ("ST gốc: " .. formatNum(curD) .. "→" .. formatNum(nxtD) .. " (+" .. (curLv * 8) .. "%)")
+				end
+			end
+
+			local ds = Instance.new("TextLabel")
+			ds.Size = UDim2.fromOffset(220, 16)
+			ds.Position = UDim2.fromOffset(72, 23)
+			ds.BackgroundTransparency = 1
+			ds.Text = getBonusStr(lv)
+			ds.TextColor3 = THEME.TextCyan
+			ds.Font = THEME.FontBody
+			ds.TextSize = 9
+			ds.TextXAlignment = Enum.TextXAlignment.Left
+			ds.ZIndex = 54
+			ds.Parent = row
+
+			local barBg = Instance.new("Frame")
+			barBg.Size = UDim2.fromOffset(210, 8)
+			barBg.Position = UDim2.fromOffset(72, 44)
+			barBg.BackgroundColor3 = Color3.fromRGB(14, 16, 32)
+			barBg.BorderSizePixel = 0
+			barBg.ZIndex = 54
+			barBg.Parent = row
+			addCorner(barBg, 4)
+			local barFl = Instance.new("Frame")
+			barFl.Size = UDim2.fromScale(math.clamp(lv / 100, 0, 1), 1)
+			barFl.BackgroundColor3 = (lv >= 100) and THEME.TextGold or THEME.TextGreen
+			barFl.BorderSizePixel = 0
+			barFl.ZIndex = 55
+			barFl.Parent = barBg
+			addCorner(barFl, 4)
+
+			local c1 = calcPermCost(lv)
+			local c5, st5 = calcPermCostN(lv, 5)
+			local uBtn, uLbl, uFace = makeArcadeBtn(
+				row, (lv >= 100) and "MAX" or ("+1 (" .. formatNum(c1) .. ")"),
+				UDim2.fromOffset(76, 34), UDim2.new(1, -152, 0, 14),
+				Color3.fromRGB(64, 194, 92), Color3.fromRGB(28, 134, 58), 8, { TextSize = 9, ZIndex = 54, Depth = 3 }
+			)
+			local u5Btn, u5Lbl, u5Face = makeArcadeBtn(
+				row, (lv >= 100) and "MAX" or ("+" .. st5 .. " (" .. formatNum(c5) .. ")"),
+				UDim2.fromOffset(68, 34), UDim2.new(1, -72, 0, 14),
+				Color3.fromRGB(54, 178, 224), Color3.fromRGB(26, 98, 174), 8, { TextSize = 9, ZIndex = 54, Depth = 3 }
+			)
+			FN.setBtnAfford(uBtn, uFace, lv < 100 and saveState.Stars >= c1)
+			FN.setBtnAfford(u5Btn, u5Face, lv < 100 and saveState.Stars >= c5)
+
+			local function doTowerUp(stepCount)
+				local curLv = (saveState.TowerUpgrades and saveState.TowerUpgrades[tw.Id]) or 0
+				if curLv >= 100 then showToast(tw.Name .. " đã đạt tối đa Cấp 100!", THEME.TextGold, 1.8) return end
+				local need, actualSteps = calcPermCostN(curLv, stepCount)
+				if saveState.Stars < need then
+					showToast("Cần " .. formatNum(need) .. " Vàng để nâng " .. tw.Name .. "!", THEME.TextRed, 1.8)
+					return
+				end
+				saveState.Stars -= need
+				saveState.TowerUpgrades[tw.Id] = curLv + actualSteps
+				saveData()
+				refreshLobbyStats()
+				local nLv = curLv + actualSteps
+				local nc1 = calcPermCost(nLv)
+				local nc5, nst5 = calcPermCostN(nLv, 5)
+				UI.pmTitle.Text = "NÂNG CẤP THÁP (TỐI ĐA C100)  •  " .. formatNum(saveState.Stars) .. " Vàng"
+				nm.Text = tw.Name .. "  •  Cấp " .. tostring(nLv) .. "/100"
+				lvBadge.Text = "C" .. tostring(nLv)
+				ds.Text = getBonusStr(nLv)
+				barFl.Size = UDim2.fromScale(math.clamp(nLv / 100, 0, 1), 1)
+				barFl.BackgroundColor3 = (nLv >= 100) and THEME.TextGold or THEME.TextGreen
+				uLbl.Text = (nLv >= 100) and "MAX" or ("+1 (" .. formatNum(nc1) .. ")")
+				u5Lbl.Text = (nLv >= 100) and "MAX" or ("+" .. nst5 .. " (" .. formatNum(nc5) .. ")")
+				FN.setBtnAfford(uBtn, uFace, nLv < 100 and saveState.Stars >= nc1)
+				FN.setBtnAfford(u5Btn, u5Face, nLv < 100 and saveState.Stars >= nc5)
+				TweenService:Create(twHolder, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(42, 42) }):Play()
+				task.delay(0.15, function()
+					if twHolder and twHolder.Parent then
+						TweenService:Create(twHolder, TweenInfo.new(0.14), { Size = UDim2.fromOffset(36, 36) }):Play()
+					end
+				end)
+			end
+			uBtn.MouseButton1Click:Connect(function() doTowerUp(1) end)
+			u5Btn.MouseButton1Click:Connect(function() doTowerUp(5) end)
+		end
+	else
+		for _, sk in ipairs(SHOP_SKILLS) do
+			local lv = (saveState.SkillUpgrades and saveState.SkillUpgrades[sk.Id]) or 0
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, -8, 0, 62)
+			row.BackgroundColor3 = Color3.fromRGB(26, 30, 56)
+			row.BorderSizePixel = 0
+			row.ZIndex = 53
+			row.Parent = sc
+			addCorner(row, 10)
+			addStroke(row, sk.Color, 1.7)
+			addGradient(row, Color3.fromRGB(36, 40, 78), Color3.fromRGB(18, 20, 42), 90)
+
+			local icBox = Instance.new("Frame")
+			icBox.Size = UDim2.fromOffset(58, 52)
+			icBox.Position = UDim2.fromOffset(6, 5)
+			icBox.BackgroundColor3 = Color3.fromRGB(16, 19, 38)
+			icBox.BorderSizePixel = 0
+			icBox.ZIndex = 54
+			icBox.Parent = row
+			addCorner(icBox, 8)
+			addStroke(icBox, sk.Color, 1.4)
+
+			local skUrl = getMapImageAsset(sk.Img)
+			if skUrl then
+				local im = Instance.new("ImageLabel")
+				im.Size = UDim2.fromOffset(42, 42)
+				im.Position = UDim2.fromScale(0.5, 0.5)
+				im.AnchorPoint = Vector2.new(0.5, 0.5)
+				im.BackgroundTransparency = 1
+				im.Image = skUrl
+				im.ScaleType = Enum.ScaleType.Fit
+				im.ZIndex = 55
+				im.Parent = icBox
+			end
+
+			local lvBadge = Instance.new("TextLabel")
+			lvBadge.Size = UDim2.fromOffset(34, 13)
+			lvBadge.Position = UDim2.new(1, -2, 0, 2)
+			lvBadge.AnchorPoint = Vector2.new(1, 0)
+			lvBadge.BackgroundColor3 = Color3.fromRGB(22, 24, 46)
+			lvBadge.BorderSizePixel = 0
+			lvBadge.Text = "C" .. tostring(lv)
+			lvBadge.TextColor3 = THEME.TextGold
+			lvBadge.Font = Enum.Font.GothamBlack
+			lvBadge.TextSize = 8
+			lvBadge.ZIndex = 60
+			lvBadge.Parent = icBox
+			addCorner(lvBadge, 4)
+			addStroke(lvBadge, THEME.TextGold, 1.0)
+
+			local nm = Instance.new("TextLabel")
+			nm.Size = UDim2.fromOffset(210, 18)
+			nm.Position = UDim2.fromOffset(72, 5)
+			nm.BackgroundTransparency = 1
+			nm.Text = sk.Name .. "  •  Cấp " .. tostring(lv) .. "/100"
+			nm.TextColor3 = THEME.TextGold
+			nm.Font = THEME.FontHead
+			nm.TextSize = 11
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.ZIndex = 54
+			nm.Parent = row
+
+			local function getSkBonusStr(curLv)
+				if sk.Id == "goldbag" then
+					local curG = 1000 + curLv * 25
+					return (curLv >= 100) and ("Nhận: " .. formatNum(curG) .. "V (TỐI ĐA)") or ("Nhận: " .. formatNum(curG) .. "V → " .. formatNum(curG + 25) .. "V")
+				elseif sk.Id == "bliz" then
+					return (curLv >= 100) and ("ST +" .. (curLv * 5) .. "% • Đóng băng 8.5s (TỐI ĐA)") or ("ST +" .. (curLv * 5) .. "% • Đóng băng +" .. string.format("%.2fs", curLv * 0.04))
+				else
+					return (curLv >= 100) and ("Sát thương kỹ năng: +" .. (curLv * 5) .. "% (TỐI ĐA)") or ("Sát thương: +" .. (curLv * 5) .. "% → +" .. ((curLv + 1) * 5) .. "%")
+				end
+			end
+
+			local ds = Instance.new("TextLabel")
+			ds.Size = UDim2.fromOffset(220, 16)
+			ds.Position = UDim2.fromOffset(72, 23)
+			ds.BackgroundTransparency = 1
+			ds.Text = getSkBonusStr(lv)
+			ds.TextColor3 = THEME.TextCyan
+			ds.Font = THEME.FontBody
+			ds.TextSize = 9
+			ds.TextXAlignment = Enum.TextXAlignment.Left
+			ds.ZIndex = 54
+			ds.Parent = row
+
+			local barBg = Instance.new("Frame")
+			barBg.Size = UDim2.fromOffset(210, 8)
+			barBg.Position = UDim2.fromOffset(72, 44)
+			barBg.BackgroundColor3 = Color3.fromRGB(14, 16, 32)
+			barBg.BorderSizePixel = 0
+			barBg.ZIndex = 54
+			barBg.Parent = row
+			addCorner(barBg, 4)
+			local barFl = Instance.new("Frame")
+			barFl.Size = UDim2.fromScale(math.clamp(lv / 100, 0, 1), 1)
+			barFl.BackgroundColor3 = (lv >= 100) and THEME.TextGold or THEME.TextPurple
+			barFl.BorderSizePixel = 0
+			barFl.ZIndex = 55
+			barFl.Parent = barBg
+			addCorner(barFl, 4)
+
+			local c1 = calcPermCost(lv)
+			local c5, st5 = calcPermCostN(lv, 5)
+			local uBtn, uLbl, uFace = makeArcadeBtn(
+				row, (lv >= 100) and "MAX" or ("+1 (" .. formatNum(c1) .. ")"),
+				UDim2.fromOffset(76, 34), UDim2.new(1, -152, 0, 14),
+				Color3.fromRGB(64, 194, 92), Color3.fromRGB(28, 134, 58), 8, { TextSize = 9, ZIndex = 54, Depth = 3 }
+			)
+			local u5Btn, u5Lbl, u5Face = makeArcadeBtn(
+				row, (lv >= 100) and "MAX" or ("+" .. st5 .. " (" .. formatNum(c5) .. ")"),
+				UDim2.fromOffset(68, 34), UDim2.new(1, -72, 0, 14),
+				Color3.fromRGB(168, 72, 232), Color3.fromRGB(108, 36, 178), 8, { TextSize = 9, ZIndex = 54, Depth = 3 }
+			)
+			FN.setBtnAfford(uBtn, uFace, lv < 100 and saveState.Stars >= c1)
+			FN.setBtnAfford(u5Btn, u5Face, lv < 100 and saveState.Stars >= c5)
+
+			local function doSkillUp(stepCount)
+				local curLv = (saveState.SkillUpgrades and saveState.SkillUpgrades[sk.Id]) or 0
+				if curLv >= 100 then showToast(sk.Name .. " đã đạt tối đa Cấp 100!", THEME.TextGold, 1.8) return end
+				local need, actualSteps = calcPermCostN(curLv, stepCount)
+				if saveState.Stars < need then
+					showToast("Cần " .. formatNum(need) .. " Vàng để nâng " .. sk.Name .. "!", THEME.TextRed, 1.8)
+					return
+				end
+				saveState.Stars -= need
+				saveState.SkillUpgrades[sk.Id] = curLv + actualSteps
+				saveData()
+				refreshLobbyStats()
+				local nLv = curLv + actualSteps
+				local nc1 = calcPermCost(nLv)
+				local nc5, nst5 = calcPermCostN(nLv, 5)
+				UI.pmTitle.Text = "NÂNG CẤP KỸ NĂNG (TỐI ĐA C100)  •  " .. formatNum(saveState.Stars) .. " Vàng"
+				nm.Text = sk.Name .. "  •  Cấp " .. tostring(nLv) .. "/100"
+				lvBadge.Text = "C" .. tostring(nLv)
+				ds.Text = getSkBonusStr(nLv)
+				barFl.Size = UDim2.fromScale(math.clamp(nLv / 100, 0, 1), 1)
+				barFl.BackgroundColor3 = (nLv >= 100) and THEME.TextGold or THEME.TextPurple
+				uLbl.Text = (nLv >= 100) and "MAX" or ("+1 (" .. formatNum(nc1) .. ")")
+				u5Lbl.Text = (nLv >= 100) and "MAX" or ("+" .. nst5 .. " (" .. formatNum(nc5) .. ")")
+				FN.setBtnAfford(uBtn, uFace, nLv < 100 and saveState.Stars >= nc1)
+				FN.setBtnAfford(u5Btn, u5Face, nLv < 100 and saveState.Stars >= nc5)
+				TweenService:Create(icBox, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(62, 56) }):Play()
+				task.delay(0.15, function()
+					if icBox and icBox.Parent then
+						TweenService:Create(icBox, TweenInfo.new(0.14), { Size = UDim2.fromOffset(58, 52) }):Play()
+					end
+				end)
+			end
+			uBtn.MouseButton1Click:Connect(function() doSkillUp(1) end)
+			u5Btn.MouseButton1Click:Connect(function() doSkillUp(5) end)
+		end
+	end
+	UI.pmOverlay.Visible = true
+end
+UI.upgLobbyBtn.MouseButton1Click:Connect(FN.openTowerUpgradeModal)
+
+-- Modal Ruong Moc Sao Ai (bam vao o Sao 0/84 ngoai Sanh)
+function FN.openStarMilestoneModal()
+	for _, ch in ipairs(UI.pmList:GetChildren()) do
+		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
+	end
+	local totalSt = 0
+	for _, stv in pairs(saveState.StageStars) do totalSt += (tonumber(stv) or 0) end
+	UI.pmTitle.Text = "RƯƠNG MỐC SAO ẢI  •  " .. tostring(totalSt) .. " / 84 Sao"
+
+	local sc = Instance.new("ScrollingFrame")
+	sc.Size = UDim2.new(1, 0, 0, 260)
+	sc.BackgroundTransparency = 1
+	sc.BorderSizePixel = 0
+	sc.ScrollBarThickness = 5
+	sc.ScrollBarImageColor3 = THEME.TextGold
+	sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sc.CanvasSize = UDim2.new(0, 0, 0, 0)
+	sc.ZIndex = 53
+	sc.Parent = UI.pmList
+	local lay = Instance.new("UIListLayout")
+	lay.Padding = UDim.new(0, 6)
+	lay.Parent = sc
+
+	local MILESTONES = {
+		{ Goal = 15, Gold = 80,  meteor = 2, goldbag = 2, Desc = "+80 Vàng, +2 Thiên Thạch, +2 Túi Vàng" },
+		{ Goal = 30, Gold = 150, bliz = 3, spike = 3, goldbag = 2, Desc = "+150 Vàng, +3 Bão Tuyết, +3 Bẫy Gai, +2 Túi Vàng" },
+		{ Goal = 50, Gold = 260, void = 4, mine = 4, goldbag = 3, Desc = "+260 Vàng, +4 Hố Đen, +4 Mìn Nổ, +3 Túi Vàng" },
+		{ Goal = 70, Gold = 420, meteor = 5, void = 5, goldbag = 5, Desc = "+420 Vàng, +5 Thiên Thạch, +5 Hố Đen, +5 Túi Vàng" },
+		{ Goal = 84, Gold = 800, meteor = 10, bliz = 10, void = 10, spike = 10, mine = 10, goldbag = 10, Desc = "+800 Vàng & +10 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
+	}
+	local starUrl = getMapImageAsset("icon_star3d")
+	for _, ms in ipairs(MILESTONES) do
+		local key = tostring(ms.Goal)
+		local claimed = (saveState.StarMilestones[key] == true)
+		local ready = (totalSt >= ms.Goal) and not claimed
+
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -8, 0, 52)
+		row.BackgroundColor3 = Color3.fromRGB(28, 32, 58)
+		row.BorderSizePixel = 0
+		row.ZIndex = 53
+		row.Parent = sc
+		addCorner(row, 10)
+		local rSt = addStroke(row, ready and THEME.TextGreen or Color3.fromRGB(78, 86, 134), 1.6)
+
+		if starUrl then
+			local ic = Instance.new("ImageLabel")
+			ic.Size = UDim2.fromOffset(30, 30)
+			ic.Position = UDim2.fromOffset(10, 11)
+			ic.BackgroundTransparency = 1
+			ic.Image = starUrl
+			ic.ScaleType = Enum.ScaleType.Fit
+			ic.ZIndex = 54
+			ic.Parent = row
+		end
+
+		local nm = Instance.new("TextLabel")
+		nm.Size = UDim2.fromOffset(296, 18)
+		nm.Position = UDim2.fromOffset(48, 6)
+		nm.BackgroundTransparency = 1
+		nm.Text = "Mốc " .. tostring(ms.Goal) .. " Sao  (" .. tostring(math.min(totalSt, ms.Goal)) .. "/" .. tostring(ms.Goal) .. ")"
+		nm.TextColor3 = THEME.TextGold
+		nm.Font = THEME.FontHead
+		nm.TextSize = 11
+		nm.TextXAlignment = Enum.TextXAlignment.Left
+		nm.ZIndex = 54
+		nm.Parent = row
+
+		local ds = Instance.new("TextLabel")
+		ds.Size = UDim2.fromOffset(296, 18)
+		ds.Position = UDim2.fromOffset(48, 26)
+		ds.BackgroundTransparency = 1
+		ds.Text = ms.Desc
+		ds.TextColor3 = THEME.TextMuted
+		ds.Font = THEME.FontBody
+		ds.TextSize = 9
+		ds.TextXAlignment = Enum.TextXAlignment.Left
+		ds.ZIndex = 54
+		ds.Parent = row
+
+		local cBtn, cLbl = makeArcadeBtn(
+			row, claimed and "ĐÃ NHẬN" or (ready and "NHẬN QUÀ" or "CHƯA ĐỦ"),
+			UDim2.fromOffset(96, 32), UDim2.new(1, -104, 0, 10),
+			ready and Color3.fromRGB(64, 194, 92) or Color3.fromRGB(72, 82, 112),
+			ready and Color3.fromRGB(28, 134, 58) or Color3.fromRGB(48, 54, 78),
+			8, { TextSize = 10, ZIndex = 54, Depth = 3 }
+		)
+		cBtn.MouseButton1Click:Connect(function()
+			if saveState.StarMilestones[key] or totalSt < ms.Goal then return end
+			saveState.StarMilestones[key] = true
+			saveState.Stars += (ms.Gold or 0)
+			for _, sk in ipairs({"meteor", "bliz", "void", "spike", "mine"}) do
+				if ms[sk] then saveState.SkillStock[sk] = (saveState.SkillStock[sk] or 0) + ms[sk] end
+			end
+			if ms.goldbag then saveState.Bag.goldbag = (saveState.Bag.goldbag or 0) + ms.goldbag end
+			saveData()
+			refreshLobbyStats()
+			cLbl.Text = "ĐÃ NHẬN"
+			rSt.Color = Color3.fromRGB(78, 86, 134)
+			showToast("NHẬN RƯƠNG MỐC " .. tostring(ms.Goal) .. " SAO: " .. ms.Desc, THEME.TextGold, 3.0)
+		end)
+	end
+	UI.pmOverlay.Visible = true
+end
+if UI.lobbyStarBtn then UI.lobbyStarBtn.MouseButton1Click:Connect(FN.openStarMilestoneModal) end
+
 UI.shopBtn.MouseButton1Click:Connect(function()
-	if not UI.openStarShop then openPermUpgrades() end
+	if not UI.openStarShop then FN.openPermUpgrades() end
 	if UI.openStarShop then UI.openStarShop() end
 end)
 UI.pmClose.MouseButton1Click:Connect(function() UI.pmOverlay.Visible = false end)
 
 -- Modal Nhiem Vu Kiem Sao (dung chung pmOverlay gon gang)
-local function openStarQuests()
+function FN.openStarQuests()
 	for _, ch in ipairs(UI.pmList:GetChildren()) do
 		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
 	end
-	UI.pmTitle.Text = "NHIỆM VỤ KIẾM SAO  •  " .. formatNum(saveState.Stars) .. " Sao"
+	UI.pmTitle.Text = "NHIỆM VỤ KIẾM VÀNG  •  " .. formatNum(saveState.Stars) .. " Vàng"
 	local qScroll = Instance.new("ScrollingFrame")
 	qScroll.Size = UDim2.new(1, 0, 0, 260)
 	qScroll.BackgroundTransparency = 1
@@ -5275,7 +7620,7 @@ local function openStarQuests()
 		row.ZIndex = 53
 		row.Parent = qScroll
 		addCorner(row, 9)
-		addStroke(row, (q.Progress >= q.Goal and not q.Claimed) and THEME.TextGreen or Color3.fromRGB(74, 82, 128), 1.5)
+		local rowStroke = addStroke(row, (q.Progress >= q.Goal and not q.Claimed) and THEME.TextGreen or Color3.fromRGB(74, 82, 128), 1.5)
 
 		local tLbl = Instance.new("TextLabel")
 		tLbl.Size = UDim2.fromOffset(306, 20)
@@ -5306,21 +7651,47 @@ local function openStarQuests()
 		addCorner(qBarFl, 4)
 
 		local canClaim = (q.Progress >= q.Goal) and not q.Claimed
-		local btn = makeArcadeBtn(
-			row, q.Claimed and "ĐÃ NHẬN" or ("+" .. q.Reward .. " Sao"),
+		local btn, btnLbl = makeArcadeBtn(
+			row, q.Claimed and "ĐÃ NHẬN" or ("+" .. q.Reward .. " Vàng"),
 			UDim2.fromOffset(106, 30), UDim2.new(1, -114, 0, 7),
 			canClaim and Color3.fromRGB(64, 194, 92) or Color3.fromRGB(72, 82, 112),
 			canClaim and Color3.fromRGB(28, 134, 58) or Color3.fromRGB(48, 54, 78),
 			8, { TextSize = 11, ZIndex = 54, Depth = 3 }
 		)
 		btn.MouseButton1Click:Connect(function()
-			if not canClaim then return end
+			if q.Claimed or q.Progress < q.Goal then return end
 			q.Claimed = true
 			saveState.Stars += q.Reward
 			saveData()
-			playSfx("upgrade", 1.1)
 			refreshLobbyStats()
-			openStarQuests()
+			UI.pmTitle.Text = "NHIỆM VỤ KIẾM VÀNG  •  " .. formatNum(saveState.Stars) .. " Vàng"
+			btnLbl.Text = "ĐÃ NHẬN"
+			btn.BackgroundColor3 = Color3.fromRGB(72, 82, 112)
+			rowStroke.Color = Color3.fromRGB(74, 82, 128)
+			for _, gc in ipairs(btn:GetDescendants()) do
+				if gc:IsA("UIGradient") then
+					gc.Color = ColorSequence.new(Color3.fromRGB(72, 82, 112), Color3.fromRGB(48, 54, 78))
+				elseif gc:IsA("Frame") and gc.Name == "Face" then
+					gc.BackgroundColor3 = Color3.fromRGB(72, 82, 112)
+				end
+			end
+			local nowAll = true
+			for _, oq in ipairs(saveState.Quests) do if not oq.Claimed then nowAll = false break end end
+			if nowAll and not qScroll:FindFirstChild("ResetQuestRow") then
+				local rRow = Instance.new("Frame")
+				rRow.Name = "ResetQuestRow"
+				rRow.Size = UDim2.new(1, 0, 0, 38)
+				rRow.BackgroundTransparency = 1
+				rRow.ZIndex = 53
+				rRow.Parent = qScroll
+				local rb = makeArcadeBtn(rRow, "LÀM MỚI NHIỆM VỤ", UDim2.fromOffset(200, 32), UDim2.new(0.5, -100, 0, 3), Color3.fromRGB(154, 72, 218), Color3.fromRGB(94, 34, 168), 9, { TextSize = 11, ZIndex = 54, Depth = 3 })
+				rb.MouseButton1Click:Connect(function()
+					saveState.Quests = createDefaultQuests()
+					saveData()
+					refreshLobbyStats()
+					FN.openStarQuests()
+				end)
+			end
 		end)
 	end
 	if allDone then
@@ -5334,12 +7705,12 @@ local function openStarQuests()
 			saveState.Quests = createDefaultQuests()
 			saveData()
 			refreshLobbyStats()
-			openStarQuests()
+			FN.openStarQuests()
 		end)
 	end
 	UI.pmOverlay.Visible = true
 end
-UI.questBtn.MouseButton1Click:Connect(openStarQuests)
+UI.questBtn.MouseButton1Click:Connect(FN.openStarQuests)
 
 -- Bang chon Man Choi & Cap Do 3D: bo chu tru sao, dung nut Khoa/Xich 3D va them nut BAT DAU
 UI.openDiffModal = function(mp)
@@ -5384,8 +7755,9 @@ UI.openDiffModal = function(mp)
 		th.Parent = banner
 	end
 
+	local curDiffDef = getDiffDef(saveState.Difficulty)
 	local totalSt = 0
-	for s = 1, 7 do totalSt += (saveState.StageStars[mp.Id .. "_" .. tostring(s)] or 0) end
+	for s = 1, 7 do totalSt += FN.getStageStar(mp.Id, s, saveState.Difficulty) end
 	local bName = Instance.new("TextLabel")
 	bName.Size = UDim2.new(1, -60, 0, 20)
 	bName.Position = UDim2.fromOffset(52, 5)
@@ -5402,7 +7774,7 @@ UI.openDiffModal = function(mp)
 	bSub.Size = UDim2.new(1, -60, 0, 18)
 	bSub.Position = UDim2.fromOffset(52, 25)
 	bSub.BackgroundTransparency = 1
-	bSub.Text = mp.Endless and "Vượt Đợt 10 mở Bình Thường • Đợt 20 mở Khó" or string.format("Tổng Sao Ải: %d/21", totalSt)
+	bSub.Text = mp.Endless and "Vượt Đợt 10 mở Bình Thường • Đợt 20 mở Khó" or string.format("Sao (%s): %d/21", curDiffDef.Name, totalSt)
 	bSub.TextColor3 = THEME.TextCyan
 	bSub.Font = THEME.FontHead
 	bSub.TextSize = 11
@@ -5441,10 +7813,13 @@ UI.openDiffModal = function(mp)
 		stGrid.Parent = stCard
 
 		local lockUrl = getMapImageAsset("tile_lock")
+		local stageDotMap = {}
+		UI._curStageDotMap = stageDotMap
 		for sIdx = 1, 7 do
 			local unlocked = (sIdx <= maxUnlocked)
 			local picked = (curStage == sIdx)
-			local earned = saveState.StageStars[mp.Id .. "_" .. tostring(sIdx)] or 0
+			local earned = FN.getStageStar(mp.Id, sIdx, saveState.Difficulty)
+			stageDotMap[sIdx] = {}
 			local sBtn
 			if (not unlocked) and lockUrl then
 				sBtn = Instance.new("ImageButton")
@@ -5477,6 +7852,7 @@ UI.openDiffModal = function(mp)
 				stDot.Parent = stGrid
 				addCorner(stDot, 2)
 				addStroke(stDot, THEME.Outline, 1.1)
+				stageDotMap[sIdx][si] = stDot
 			end
 			sBtn.MouseButton1Click:Connect(function()
 				if not unlocked then
@@ -5511,6 +7887,7 @@ UI.openDiffModal = function(mp)
 	dTitle.ZIndex = 54
 	dTitle.Parent = dWrap
 
+	local diffStrokes = {}
 	for dIdx, df in ipairs(DIFFICULTIES) do
 		local isOpen = (dIdx <= unlockedDiffLv)
 		local isPicked = (saveState.Difficulty == df.Id)
@@ -5535,9 +7912,18 @@ UI.openDiffModal = function(mp)
 			dBtn = makeArcadeBtn(
 				dWrap, btnTxt,
 				UDim2.fromOffset(138, 40), UDim2.fromOffset(12 + (dIdx - 1) * 146, 25),
-				cTop, cBot, 10, { TextSize = isOpen and 12 or 10, ZIndex = 55, Depth = 3, Stroke = isPicked and 2.6 or 1.6 }
+				cTop, cBot, 10, { TextSize = isOpen and 12 or 10, ZIndex = 55, Depth = 3, Stroke = 1.6 }
 			)
-			if isPicked then addStroke(dBtn, THEME.TextGold, 2.4) end
+			local selRing = Instance.new("Frame")
+			selRing.Size = UDim2.new(1, 4, 1, 4)
+			selRing.Position = UDim2.fromOffset(-2, -2)
+			selRing.BackgroundTransparency = 1
+			selRing.Visible = isPicked
+			selRing.ZIndex = 58
+			selRing.Parent = dBtn
+			addCorner(selRing, 11)
+			addStroke(selRing, Color3.fromRGB(254, 214, 58), 3.0)
+			diffStrokes[df.Id] = selRing
 		end
 		dBtn.MouseButton1Click:Connect(function()
 			if not isOpen then
@@ -5547,8 +7933,35 @@ UI.openDiffModal = function(mp)
 			end
 			saveState.Difficulty = df.Id
 			saveData()
-			UI.openDiffModal(mp)
+			for idKey, ring in pairs(diffStrokes) do
+				ring.Visible = (idKey == df.Id)
+			end
+			if not mp.Endless then
+				local dTot = 0
+				local dMap = UI._curStageDotMap
+				for sIdx = 1, 7 do
+					local er = FN.getStageStar(mp.Id, sIdx, df.Id)
+					dTot += er
+					if dMap and dMap[sIdx] then
+						for si = 1, 3 do
+							local dot = dMap[sIdx][si]
+							if dot and dot.Parent then
+								dot.BackgroundColor3 = (si <= er) and THEME.TextGold or Color3.fromRGB(54, 60, 88)
+							end
+						end
+					end
+				end
+				bSub.Text = string.format("Sao (%s): %d/21", df.Name, dTot)
+			end
 		end)
+	end
+
+	if mp.Endless then
+		local spEnd = Instance.new("Frame")
+		spEnd.Size = UDim2.new(1, 0, 0, 62)
+		spEnd.BackgroundTransparency = 1
+		spEnd.ZIndex = 53
+		spEnd.Parent = UI.pmList
 	end
 
 	-- 4. Nut BAT DAU 3D o day bang chon man choi
@@ -5580,14 +7993,21 @@ UI.openDiffModal = function(mp)
 	end
 	startBtn.MouseButton1Click:Connect(function()
 		UI.pmOverlay.Visible = false
-		startNewMatch()
+		local mpSel = MAPS[saveState.SelectedMap] or MAPS[1]
+		local stSel = mpSel.Endless and 1 or (saveState.SelectedStage or 1)
+		local sm = saveState.SavedMatch
+		if sm and sm.mapId == mpSel.Id and (mpSel.Endless or (sm.stage or 1) == stSel) then
+			FN.promptResumeOrRestart(sm)
+		else
+			FN.startNewMatch()
+		end
 	end)
 
 	UI.pmOverlay.Visible = true
 end
 
 -- Bang Cai Dat o sanh chinh (Cong tac gat Toggle Switch + Thanh truot Am Luong)
-local function openLobbySettings()
+function FN.openLobbySettings()
 	for _, ch in ipairs(UI.pmList:GetChildren()) do
 		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
 	end
@@ -5670,74 +8090,13 @@ local function openLobbySettings()
 	addToggleOpt("Tối ưu FPS (Giảm hiệu ứng)", "Tắt chữ dame, hạt nổ nhỏ, thời tiết để mượt hơn", saveState.LowFx, function()
 		saveState.LowFx = not saveState.LowFx
 		saveData()
-		openLobbySettings()
+		FN.openLobbySettings()
 	end)
 	addToggleOpt("Ẩn 3D nền khi chơi (Siêu mượt)", "Tạm tắt vẽ game 3D phía sau; thu nhỏ sẽ tự bật lại", saveState.Hide3D, function()
 		saveState.Hide3D = not saveState.Hide3D
 		saveData()
 		if UI.apply3dState then UI.apply3dState() end
-		openLobbySettings()
-	end)
-	addToggleOpt("Âm thanh chiến đấu (SFX)", "Bật hoặc tắt tiếng bắn tháp, nổ pháo, nâng cấp", saveState.SfxOn, function()
-		saveState.SfxOn = not saveState.SfxOn
-		UI.sfxLbl.Text = saveState.SfxOn and "Âm" or "Tắt"
-		saveData()
-		openLobbySettings()
-	end)
-
-	-- Thanh truot chon muc Am Luong (20% - 100%)
-	local volRow = Instance.new("Frame")
-	volRow.LayoutOrder = 3
-	volRow.Size = UDim2.new(1, 0, 0, 52)
-	volRow.BackgroundColor3 = Color3.fromRGB(28, 32, 58)
-	volRow.BorderSizePixel = 0
-	volRow.ZIndex = 53
-	volRow.Parent = setScroll
-	addCorner(volRow, 10)
-	addStroke(volRow, Color3.fromRGB(78, 86, 134), 1.6)
-
-	local vl = Instance.new("TextLabel")
-	vl.Size = UDim2.fromOffset(200, 22)
-	vl.Position = UDim2.fromOffset(12, 6)
-	vl.BackgroundTransparency = 1
-	vl.Text = "Âm lượng hiệu ứng: " .. tostring(math.floor((saveState.SfxVol or 0.7) * 100)) .. "%"
-	vl.TextColor3 = THEME.TextCyan
-	vl.Font = THEME.FontHead
-	vl.TextSize = 12
-	vl.TextXAlignment = Enum.TextXAlignment.Left
-	vl.ZIndex = 54
-	vl.Parent = volRow
-
-	local barBg = Instance.new("Frame")
-	barBg.Size = UDim2.new(1, -134, 0, 12)
-	barBg.Position = UDim2.fromOffset(12, 34)
-	barBg.BackgroundColor3 = Color3.fromRGB(16, 18, 34)
-	barBg.BorderSizePixel = 0
-	barBg.ZIndex = 54
-	barBg.Parent = volRow
-	addCorner(barBg, 6)
-	addStroke(barBg, THEME.Outline, 1.3)
-
-	local barFill = Instance.new("Frame")
-	barFill.Size = UDim2.fromScale(math.clamp(saveState.SfxVol or 0.7, 0.2, 1), 1)
-	barFill.BackgroundColor3 = Color3.fromRGB(54, 168, 224)
-	barFill.BorderSizePixel = 0
-	barFill.ZIndex = 55
-	barFill.Parent = barBg
-	addCorner(barFill, 6)
-
-	local vMinus = makeArcadeBtn(volRow, "-", UDim2.fromOffset(44, 30), UDim2.new(1, -106, 0, 13), Color3.fromRGB(78, 88, 124), Color3.fromRGB(48, 54, 82), 8, { TextSize = 16, ZIndex = 54, Depth = 3 })
-	local vPlus  = makeArcadeBtn(volRow, "+", UDim2.fromOffset(44, 30), UDim2.new(1, -56, 0, 13), Color3.fromRGB(56, 152, 214), Color3.fromRGB(32, 92, 174), 8, { TextSize = 16, ZIndex = 54, Depth = 3 })
-	vMinus.MouseButton1Click:Connect(function()
-		saveState.SfxVol = math.max(0.2, math.floor(((saveState.SfxVol or 0.7) - 0.2) * 10 + 0.5) / 10)
-		saveData()
-		openLobbySettings()
-	end)
-	vPlus.MouseButton1Click:Connect(function()
-		saveState.SfxVol = math.min(1.0, math.floor(((saveState.SfxVol or 0.7) + 0.2) * 10 + 0.5) / 10)
-		saveData()
-		playSfx("upgrade", 1.1)
-		openLobbySettings()
+		FN.openLobbySettings()
 	end)
 
 	-- Nhap Code nhan Sao + Ky Nang + Tui Vang (kem nut ? goi y code)
@@ -5812,22 +8171,22 @@ local function openLobbySettings()
 		for _, ch in ipairs(UI.pmList:GetChildren()) do if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end end
 		UI.pmTitle.Text = "GỢI Ý CODE QUÀ TẶNG"
 		local PUBLIC_CODES = {
-			{ Code = "THUTHANH2D", Desc = "+30 Sao, +2 Thiên Thạch, +2 Bão Tuyết, +2 Túi Vàng" },
-			{ Code = "TANTHU2026", Desc = "+25 Sao, +3 Bẫy Gai, +2 Mìn Nổ, +1 Hố Đen" },
-			{ Code = "VIPBOSS888", Desc = "+50 Sao, +3 Thiên Thạch, +3 Hố Đen, +3 Túi Vàng" },
-			{ Code = "SIEUCAP999", Desc = "+100 Sao & +5 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
-			{ Code = "QUATANG500", Desc = "+40 Sao, +3 Bão Tuyết, +3 Bẫy Gai, +2 Túi Vàng" },
-			{ Code = "THAPCANH2D", Desc = "+35 Sao, +3 Thiên Thạch, +3 Mìn Nổ" },
-			{ Code = "PHONGTHU77", Desc = "+60 Sao, +2 Hố Đen, +4 Bẫy Gai, +3 Mìn Nổ" },
-			{ Code = "VUOTAI2026", Desc = "+80 Sao, +4 Thiên Thạch, +4 Bão Tuyết, +4 Túi Vàng" },
-			{ Code = "CHIENBINH9", Desc = "+75 Sao, +4 Hố Đen, +5 Bẫy Gai, +5 Mìn Nổ" },
-			{ Code = "DAUTRUONG1", Desc = "+120 Sao & +6 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
-			{ Code = "BAOVETHANH", Desc = "+45 Sao, +3 Thiên Thạch, +3 Bẫy Gai, +2 Túi Vàng" },
-			{ Code = "THIENTHACH", Desc = "+55 Sao, +5 Thiên Thạch, +2 Túi Vàng" },
-			{ Code = "BAOTUYET26", Desc = "+55 Sao, +5 Bão Tuyết, +3 Bẫy Gai" },
-			{ Code = "HODENVIP99", Desc = "+65 Sao, +4 Hố Đen, +4 Mìn Nổ" },
-			{ Code = "KHOBAUVANG", Desc = "+90 Sao, +6 Túi Vàng, +3 Thiên Thạch" },
-			{ Code = "HUYENTHOAI", Desc = "+150 Sao & +8 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
+			{ Code = "THUTHANH2D", Desc = "+30 Vàng, +2 Thiên Thạch, +2 Bão Tuyết, +2 Túi Vàng" },
+			{ Code = "TANTHU2026", Desc = "+25 Vàng, +3 Bẫy Gai, +2 Mìn Nổ, +1 Hố Đen" },
+			{ Code = "VIPBOSS888", Desc = "+50 Vàng, +3 Thiên Thạch, +3 Hố Đen, +3 Túi Vàng" },
+			{ Code = "SIEUCAP999", Desc = "+100 Vàng & +5 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
+			{ Code = "QUATANG500", Desc = "+40 Vàng, +3 Bão Tuyết, +3 Bẫy Gai, +2 Túi Vàng" },
+			{ Code = "THAPCANH2D", Desc = "+35 Vàng, +3 Thiên Thạch, +3 Mìn Nổ" },
+			{ Code = "PHONGTHU77", Desc = "+60 Vàng, +2 Hố Đen, +4 Bẫy Gai, +3 Mìn Nổ" },
+			{ Code = "VUOTAI2026", Desc = "+80 Vàng, +4 Thiên Thạch, +4 Bão Tuyết, +4 Túi Vàng" },
+			{ Code = "CHIENBINH9", Desc = "+75 Vàng, +4 Hố Đen, +5 Bẫy Gai, +5 Mìn Nổ" },
+			{ Code = "DAUTRUONG1", Desc = "+120 Vàng & +6 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
+			{ Code = "BAOVETHANH", Desc = "+45 Vàng, +3 Thiên Thạch, +3 Bẫy Gai, +2 Túi Vàng" },
+			{ Code = "THIENTHACH", Desc = "+55 Vàng, +5 Thiên Thạch, +2 Túi Vàng" },
+			{ Code = "BAOTUYET26", Desc = "+55 Vàng, +5 Bão Tuyết, +3 Bẫy Gai" },
+			{ Code = "HODENVIP99", Desc = "+65 Vàng, +4 Hố Đen, +4 Mìn Nổ" },
+			{ Code = "KHOBAUVANG", Desc = "+90 Vàng, +6 Túi Vàng, +3 Thiên Thạch" },
+			{ Code = "HUYENTHOAI", Desc = "+150 Vàng & +8 tất cả Kỹ Năng, Bẫy, Túi Vàng" },
 		}
 		local cScroll = Instance.new("ScrollingFrame")
 		cScroll.Size = UDim2.new(1, 0, 0, 218)
@@ -5889,7 +8248,7 @@ local function openLobbySettings()
 		backR.ZIndex = 53
 		backR.Parent = UI.pmList
 		local bk = makeArcadeBtn(backR, "QUAY LẠI CÀI ĐẶT", UDim2.fromOffset(180, 30), UDim2.new(0.5, -90, 0, 3), Color3.fromRGB(154, 72, 218), Color3.fromRGB(94, 34, 168), 8, { TextSize = 10, ZIndex = 54, Depth = 3 })
-		bk.MouseButton1Click:Connect(openLobbySettings)
+		bk.MouseButton1Click:Connect(FN.openLobbySettings)
 	end)
 
 	cBtn.MouseButton1Click:Connect(function()
@@ -5907,34 +8266,35 @@ local function openLobbySettings()
 			end
 			saveState.Bag.goldbag = (saveState.Bag.goldbag or 0) + 9999
 			for _, u in ipairs(PERM_UPGRADES) do saveState.Upgrades[u.Key] = u.Max end
+			for _, tw in ipairs(TOWERS) do saveState.TowerUpgrades[tw.Id] = 100 end
+			for _, sk in ipairs(SHOP_SKILLS) do saveState.SkillUpgrades[sk.Id] = 100 end
 			for _, mp in ipairs(MAPS) do
 				saveState.StageUnlocked[mp.Id] = 7
 				for s = 1, 7 do saveState.StageDiffUnlocked[mp.Id .. "_" .. tostring(s)] = 3 end
 			end
 			saveData()
-			playSfx("upgrade", 1.25)
 			refreshLobbyStats()
-			showToast("ADMIN FULL: +999,999 Sao, +9,999 Kỹ Năng/Vật Phẩm & Mở Full Ải!", THEME.TextGold, 3.2)
+			showToast("ADMIN FULL: +999,999 Vàng, +9,999 Kỹ Năng/Vật Phẩm & Mở Full Ải!", THEME.TextGold, 3.2)
 			cInput.Text = ""
 			return
 		end
 		local REWARDS = {
-			THUTHANH2D = { Stars = 30,  meteor = 2, bliz = 2, goldbag = 2, Msg = "+30 Sao, +2 Thiên Thạch, +2 Bão Tuyết, +2 Túi Vàng!" },
-			TANTHU2026 = { Stars = 25,  spike = 3, mine = 2, void = 1, Msg = "+25 Sao, +3 Bẫy Gai, +2 Mìn Nổ, +1 Hố Đen!" },
-			VIPBOSS888 = { Stars = 50,  meteor = 3, void = 3, goldbag = 3, Msg = "+50 Sao, +3 Thiên Thạch, +3 Hố Đen, +3 Túi Vàng!" },
-			SIEUCAP999 = { Stars = 100, meteor = 5, bliz = 5, void = 5, spike = 5, mine = 5, goldbag = 5, Msg = "+100 Sao & +5 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
-			QUATANG500 = { Stars = 40,  bliz = 3, spike = 3, goldbag = 2, Msg = "+40 Sao, +3 Bão Tuyết, +3 Bẫy Gai, +2 Túi Vàng!" },
-			THAPCANH2D = { Stars = 35,  meteor = 3, mine = 3, Msg = "+35 Sao, +3 Thiên Thạch, +3 Mìn Nổ!" },
-			PHONGTHU77 = { Stars = 60,  void = 2, spike = 4, mine = 3, Msg = "+60 Sao, +2 Hố Đen, +4 Bẫy Gai, +3 Mìn Nổ!" },
-			VUOTAI2026 = { Stars = 80,  meteor = 4, bliz = 4, goldbag = 4, Msg = "+80 Sao, +4 Thiên Thạch, +4 Bão Tuyết, +4 Túi Vàng!" },
-			CHIENBINH9 = { Stars = 75,  void = 4, spike = 5, mine = 5, Msg = "+75 Sao, +4 Hố Đen, +5 Bẫy Gai, +5 Mìn Nổ!" },
-			DAUTRUONG1 = { Stars = 120, meteor = 6, bliz = 6, void = 6, spike = 6, mine = 6, goldbag = 6, Msg = "+120 Sao & +6 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
-			BAOVETHANH = { Stars = 45,  meteor = 3, spike = 3, goldbag = 2, Msg = "+45 Sao, +3 Thiên Thạch, +3 Bẫy Gai, +2 Túi Vàng!" },
-			THIENTHACH = { Stars = 55,  meteor = 5, goldbag = 2, Msg = "+55 Sao, +5 Thiên Thạch, +2 Túi Vàng!" },
-			BAOTUYET26 = { Stars = 55,  bliz = 5, spike = 3, Msg = "+55 Sao, +5 Bão Tuyết, +3 Bẫy Gai!" },
-			HODENVIP99 = { Stars = 65,  void = 4, mine = 4, Msg = "+65 Sao, +4 Hố Đen, +4 Mìn Nổ!" },
-			KHOBAUVANG = { Stars = 90,  goldbag = 6, meteor = 3, Msg = "+90 Sao, +6 Túi Vàng, +3 Thiên Thạch!" },
-			HUYENTHOAI = { Stars = 150, meteor = 8, bliz = 8, void = 8, spike = 8, mine = 8, goldbag = 8, Msg = "+150 Sao & +8 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
+			THUTHANH2D = { Stars = 30,  meteor = 2, bliz = 2, goldbag = 2, Msg = "+30 Vàng, +2 Thiên Thạch, +2 Bão Tuyết, +2 Túi Vàng!" },
+			TANTHU2026 = { Stars = 25,  spike = 3, mine = 2, void = 1, Msg = "+25 Vàng, +3 Bẫy Gai, +2 Mìn Nổ, +1 Hố Đen!" },
+			VIPBOSS888 = { Stars = 50,  meteor = 3, void = 3, goldbag = 3, Msg = "+50 Vàng, +3 Thiên Thạch, +3 Hố Đen, +3 Túi Vàng!" },
+			SIEUCAP999 = { Stars = 100, meteor = 5, bliz = 5, void = 5, spike = 5, mine = 5, goldbag = 5, Msg = "+100 Vàng & +5 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
+			QUATANG500 = { Stars = 40,  bliz = 3, spike = 3, goldbag = 2, Msg = "+40 Vàng, +3 Bão Tuyết, +3 Bẫy Gai, +2 Túi Vàng!" },
+			THAPCANH2D = { Stars = 35,  meteor = 3, mine = 3, Msg = "+35 Vàng, +3 Thiên Thạch, +3 Mìn Nổ!" },
+			PHONGTHU77 = { Stars = 60,  void = 2, spike = 4, mine = 3, Msg = "+60 Vàng, +2 Hố Đen, +4 Bẫy Gai, +3 Mìn Nổ!" },
+			VUOTAI2026 = { Stars = 80,  meteor = 4, bliz = 4, goldbag = 4, Msg = "+80 Vàng, +4 Thiên Thạch, +4 Bão Tuyết, +4 Túi Vàng!" },
+			CHIENBINH9 = { Stars = 75,  void = 4, spike = 5, mine = 5, Msg = "+75 Vàng, +4 Hố Đen, +5 Bẫy Gai, +5 Mìn Nổ!" },
+			DAUTRUONG1 = { Stars = 120, meteor = 6, bliz = 6, void = 6, spike = 6, mine = 6, goldbag = 6, Msg = "+120 Vàng & +6 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
+			BAOVETHANH = { Stars = 45,  meteor = 3, spike = 3, goldbag = 2, Msg = "+45 Vàng, +3 Thiên Thạch, +3 Bẫy Gai, +2 Túi Vàng!" },
+			THIENTHACH = { Stars = 55,  meteor = 5, goldbag = 2, Msg = "+55 Vàng, +5 Thiên Thạch, +2 Túi Vàng!" },
+			BAOTUYET26 = { Stars = 55,  bliz = 5, spike = 3, Msg = "+55 Vàng, +5 Bão Tuyết, +3 Bẫy Gai!" },
+			HODENVIP99 = { Stars = 65,  void = 4, mine = 4, Msg = "+65 Vàng, +4 Hố Đen, +4 Mìn Nổ!" },
+			KHOBAUVANG = { Stars = 90,  goldbag = 6, meteor = 3, Msg = "+90 Vàng, +6 Túi Vàng, +3 Thiên Thạch!" },
+			HUYENTHOAI = { Stars = 150, meteor = 8, bliz = 8, void = 8, spike = 8, mine = 8, goldbag = 8, Msg = "+150 Vàng & +8 tất cả Kỹ Năng, Bẫy, Túi Vàng!" },
 		}
 		local rw = REWARDS[code]
 		if not rw then
@@ -5948,7 +8308,6 @@ local function openLobbySettings()
 		end
 		if rw.goldbag then saveState.Bag.goldbag = (saveState.Bag.goldbag or 0) + rw.goldbag end
 		saveData()
-		playSfx("upgrade", 1.2)
 		refreshLobbyStats()
 		showToast("NHẬN CODE THÀNH CÔNG: " .. rw.Msg, THEME.TextGold, 3.0)
 		cInput.Text = ""
@@ -6025,13 +8384,16 @@ local function openLobbySettings()
 		local cancelB = makeArcadeBtn(actRow, "HỦY", UDim2.fromOffset(156, 36), UDim2.new(0.5, -166, 0, 4), Color3.fromRGB(82, 92, 128), Color3.fromRGB(48, 54, 82), 9, { TextSize = 12, ZIndex = 54, Depth = 3 })
 		local okB     = makeArcadeBtn(actRow, "XÁC NHẬN RESET", UDim2.fromOffset(176, 36), UDim2.new(0.5, 6, 0, 4), Color3.fromRGB(224, 58, 68), Color3.fromRGB(152, 24, 34), 9, { TextSize = 12, ZIndex = 54, Depth = 3 })
 
-		cancelB.MouseButton1Click:Connect(openLobbySettings)
+		cancelB.MouseButton1Click:Connect(FN.openLobbySettings)
 		okB.MouseButton1Click:Connect(function()
 			saveState.BestWave = { meadow = 0, desert = 0, citadel = 0, heroic_boss = 0, endless = 0 }
 			saveState.Wins = { meadow = 0, desert = 0, citadel = 0, heroic_boss = 0, endless = 0 }
 			saveState.TotalKills = 0
 			saveState.Stars = 15
 			saveState.Upgrades = { dmg = 0, gold = 0, lives = 0, skill = 0 }
+			saveState.TowerUpgrades = { archer = 0, frost = 0, cannon = 0, poison = 0, buff = 0, tesla = 0, laser = 0, sniper = 0, barracks = 0, flame = 0 }
+			saveState.SkillUpgrades = { meteor = 0, bliz = 0, void = 0, spike = 0, mine = 0, goldbag = 0 }
+			saveState.StarMilestones = {}
 			saveState.MapStars = { meadow = 0, desert = 0, citadel = 0, heroic_boss = 0, endless = 0 }
 			saveState.StageUnlocked = { meadow = 1, desert = 1, citadel = 1, heroic_boss = 1, endless = 1 }
 			saveState.StageStars = {}
@@ -6050,17 +8412,16 @@ local function openLobbySettings()
 			saveData()
 			refreshLobbyStats()
 			UI.pmOverlay.Visible = false
-			playSfx("upgrade", 0.9)
 			showToast("Đã reset toàn bộ dữ liệu! Bắt đầu hành trình mới.", THEME.TextGold, 2.8)
 		end)
 	end)
 
 	UI.pmOverlay.Visible = true
 end
-UI.settingsBtn.MouseButton1Click:Connect(openLobbySettings)
+UI.settingsBtn.MouseButton1Click:Connect(FN.openLobbySettings)
 
 -- Bang KHO DO: chi hien thi vat pham & ky nang da mua (so luong > 0) kem hinh anh 3D
-local function openInventoryModal()
+function FN.openInventoryModal()
 	for _, ch in ipairs(UI.pmList:GetChildren()) do
 		if ch:IsA("Frame") or ch:IsA("ScrollingFrame") then ch:Destroy() end
 	end
@@ -6131,14 +8492,14 @@ local function openInventoryModal()
 			ds.Parent = row
 
 			local qBadge = Instance.new("TextLabel")
-			qBadge.Size = UDim2.fromOffset(84, 30)
-			qBadge.Position = UDim2.new(1, -92, 0, 11)
+			qBadge.Size = UDim2.fromOffset(64, 30)
+			qBadge.Position = UDim2.new(1, -72, 0, 11)
 			qBadge.BackgroundColor3 = Color3.fromRGB(38, 46, 86)
 			qBadge.BorderSizePixel = 0
-			qBadge.Text = "Số lượng: x" .. tostring(qty)
-			qBadge.TextColor3 = THEME.TextMain
+			qBadge.Text = formatNum(qty)
+			qBadge.TextColor3 = THEME.TextGold
 			qBadge.Font = THEME.FontHead
-			qBadge.TextSize = 10
+			qBadge.TextSize = 13
 			qBadge.ZIndex = 54
 			qBadge.Parent = row
 			addCorner(qBadge, 8)
@@ -6159,10 +8520,10 @@ local function openInventoryModal()
 	end
 	UI.pmOverlay.Visible = true
 end
-UI.bagBtn.MouseButton1Click:Connect(openInventoryModal)
+UI.bagBtn.MouseButton1Click:Connect(FN.openInventoryModal)
 
 
-local function refreshTrapHighlight()
+function FN.refreshTrapHighlight()
 	if UI.spikeStroke then
 		UI.spikeStroke.Color = (TD.trapMode == "spike") and THEME.TextGold or Color3.fromRGB(72, 78, 118)
 		UI.spikeStroke.Thickness = (TD.trapMode == "spike") and 2.6 or 1.4
@@ -6182,7 +8543,7 @@ UI.spikeBtn.MouseButton1Click:Connect(function()
 		if (saveState.SkillStock.spike or 0) <= 0 then showToast("Hết Bẫy Gai! Mua thêm ở Cửa Hàng ngoài Sảnh.", THEME.TextRed, 2.0) return end
 		showToast("Chạm vào đường đi để đặt Bẫy Gai (Còn x" .. tostring(saveState.SkillStock.spike) .. ")", THEME.TextCyan, 2.0)
 	end
-	refreshTrapHighlight()
+	FN.refreshTrapHighlight()
 end)
 
 UI.mineBtn.MouseButton1Click:Connect(function()
@@ -6194,7 +8555,7 @@ UI.mineBtn.MouseButton1Click:Connect(function()
 		if (saveState.SkillStock.mine or 0) <= 0 then showToast("Hết Mìn Nổ! Mua thêm ở Cửa Hàng ngoài Sảnh.", THEME.TextRed, 2.0) return end
 		showToast("Chạm vào đường đi để đặt Mìn Nổ (Còn x" .. tostring(saveState.SkillStock.mine) .. ")", THEME.TextRed, 2.0)
 	end
-	refreshTrapHighlight()
+	FN.refreshTrapHighlight()
 end)
 
 UI.goldBagBtn.MouseButton1Click:Connect(function()
@@ -6205,11 +8566,11 @@ UI.goldBagBtn.MouseButton1Click:Connect(function()
 		return
 	end
 	saveState.Bag.goldbag = q - 1
-	TD.gold += 250
+	local gbVal = 1000 + ((saveState.SkillUpgrades and saveState.SkillUpgrades.goldbag) or 0) * 25
+	TD.gold += gbVal
 	addQuestProg("skill", 1)
 	saveData()
-	playSfx("upgrade", 1.2)
-	showToast("Dùng Túi Vàng: +250 Vàng!", THEME.TextGold, 2.0)
+	showToast("Dùng Túi Vàng: +" .. formatNum(gbVal) .. " Vàng!", THEME.TextGold, 2.0)
 	updateHUD()
 end)
 
@@ -6226,15 +8587,19 @@ UI.blizBtn.MouseButton1Click:Connect(function()
 	addQuestProg("skill", 1)
 	saveData()
 	TD.blizCd = math.max(14, 24 - (saveState.Upgrades.skill or 0) * 2)
-	playSfx("frost", 0.85)
+	local bzLv = (saveState.SkillUpgrades and saveState.SkillUpgrades.bliz) or 0
+	local bMult = (1 + (saveState.Upgrades.dmg or 0) * 0.08) * (1 + bzLv * 0.05)
+	local bzDur = 4.5 + bzLv * 0.04
 	for _, e in ipairs(TD.enemies) do
 		if not e.Dead then
 			e.SlowFactor = 0.05
-			e.SlowTimer = math.max(e.SlowTimer, 4.0)
-			spawnExplosionRing(e.X, e.Y, 26, THEME.TextCyan)
+			e.SlowTimer = math.max(e.SlowTimer, bzDur)
+			local bDmg = (140 + TD.wave * 36 + math.floor(e.MaxHP * (e.Def.Boss and 0.04 or 0.12))) * bMult
+			damageEnemy(e, bDmg, 0.05, bzDur, nil, nil, "Bão Tuyết")
+			FN.spawnExplosionRing(e.X, e.Y, 28, THEME.TextCyan)
 		end
 	end
-	showToast("Bão Tuyết đóng băng toàn bộ quái 4 giây!", THEME.TextCyan, 2.2)
+	showToast("Bão Tuyết đóng băng 4.5s & gây sát thương băng giá!", THEME.TextCyan, 2.2)
 	updateHUD()
 end)
 
@@ -6244,16 +8609,33 @@ UI.sellBtn.MouseButton1Click:Connect(function()
 	local refund = math.floor(t.Invested * 0.7)
 	TD.gold += refund
 	spawnFloatingText(t.X, t.Y, "+" .. refund .. "V", THEME.TextGold)
+	if t.LaserBeams then for _, bm in ipairs(t.LaserBeams) do if bm and bm.Parent then bm:Destroy() end end end
+	if TD.stormClouds then
+		for ci = #TD.stormClouds, 1, -1 do
+			local cl = TD.stormClouds[ci]
+			if cl.Tower == t then
+				if cl.Node and cl.Node.Parent then cl.Node:Destroy() end
+				table.remove(TD.stormClouds, ci)
+			end
+		end
+	end
+	if t.FlagNode and t.FlagNode.Parent then t.FlagNode:Destroy() end
+	if TD.rallyTower == t then TD.rallyTower = nil end
+	if t.Soldiers then
+		for _, s in ipairs(t.Soldiers) do if s.Node and s.Node.Parent then s.Node:Destroy() end end
+	end
 	if t.Node and t.Node.Parent then t.Node:Destroy() end
 	for i = #TD.towers, 1, -1 do
 		if TD.towers[i] == t then table.remove(TD.towers, i) break end
 	end
 	TD.selectedTower = nil
+	FN.refreshAllBuffHalos()
+	FN.saveActiveMatch()
 	updateHUD()
 end)
 
 -- Do hoa hieu ung chien dau (VFX) cho 8 ky nang moi
-local function spawnSkillVfxMeteor(tx, ty)
+function FN.spawnSkillVfxMeteor(tx, ty)
 	if not canSpawnFx(true) then return end
 	local rock = Instance.new("Frame")
 	rock.Size = UDim2.fromOffset(18, 18)
@@ -6271,7 +8653,7 @@ local function spawnSkillVfxMeteor(tx, ty)
 	tw:Play()
 	tw.Completed:Connect(function()
 		releaseFx(rock)
-		spawnExplosionRing(tx, ty, 38, Color3.fromRGB(234, 98, 42))
+		FN.spawnExplosionRing(tx, ty, 38, Color3.fromRGB(234, 98, 42))
 	end)
 end
 
@@ -6287,7 +8669,6 @@ UI.voidBtn.MouseButton1Click:Connect(function()
 	addQuestProg("skill", 1)
 	saveData()
 	TD.voidCd = math.max(14, 24 - (saveState.Upgrades.skill or 0) * 2)
-	playSfx("explosion", 0.72)
 	if TD.voidHole and TD.voidHole.Node and TD.voidHole.Node.Parent then TD.voidHole.Node:Destroy() end
 	local vn = Instance.new("Frame")
 	vn.Size = UDim2.fromOffset(56, 56)
@@ -6299,8 +8680,8 @@ UI.voidBtn.MouseButton1Click:Connect(function()
 	vn.Parent = UI.fxLayer
 	addCorner(vn, 99)
 	addStroke(vn, Color3.fromRGB(196, 72, 242), 3.0)
-	TD.voidHole = { X = lead.X, Y = lead.Y, Timer = 3.2, Node = vn }
-	spawnExplosionRing(lead.X, lead.Y, 64, Color3.fromRGB(192, 72, 238))
+	TD.voidHole = { X = lead.X, Y = lead.Y, Timer = 3.5, Node = vn }
+	FN.spawnExplosionRing(lead.X, lead.Y, 64, Color3.fromRGB(192, 72, 238))
 	showToast("Hố Đen xuất hiện — hút và nghiền nát quái!", THEME.TextPurple, 2.2)
 	updateHUD()
 end)
@@ -6318,12 +8699,13 @@ UI.skillBtn.MouseButton1Click:Connect(function()
 	addQuestProg("skill", 1)
 	saveData()
 	TD.skillCd = math.max(12, 25 - (saveState.Upgrades.skill or 0) * 2)
-	playSfx("explosion", 0.9)
-	TD.shakeTime = 0.25
-	local dmg = 95 + TD.wave * 24
+	TD.shakeTime = 0.28
+	local metLv = (saveState.SkillUpgrades and saveState.SkillUpgrades.meteor) or 0
+	local mMult = (1 + (saveState.Upgrades.dmg or 0) * 0.10) * (1 + metLv * 0.05)
 	for _, e in ipairs(TD.enemies) do
 		if not e.Dead then
-			spawnSkillVfxMeteor(e.X, e.Y)
+			local dmg = (260 + TD.wave * 68 + math.floor(e.MaxHP * (e.Def.Boss and 0.08 or 0.22))) * mMult
+			FN.spawnSkillVfxMeteor(e.X, e.Y)
 			damageEnemy(e, dmg, nil, nil, nil, nil, "Thiên Thạch")
 		end
 	end
@@ -6332,137 +8714,191 @@ UI.skillBtn.MouseButton1Click:Connect(function()
 end)
 
 UI.waveBtn.MouseButton1Click:Connect(startNextWave)
-UI.endReplayBtn.MouseButton1Click:Connect(startNewMatch)
-UI.homeBtn.MouseButton1Click:Connect(goLobby)
-UI.endHomeBtn.MouseButton1Click:Connect(goLobby)
+UI.endReplayBtn.MouseButton1Click:Connect(function() FN.startNewMatch(false) end)
+UI.homeBtn.MouseButton1Click:Connect(FN.goLobby)
+UI.endHomeBtn.MouseButton1Click:Connect(FN.goLobby)
 
 UI.spdBtn.MouseButton1Click:Connect(function()
-	TD.speedMult = (TD.speedMult == 1) and 2 or ((TD.speedMult == 2) and 3 or 1)
+	TD.speedMult = (TD.speedMult == 1) and 2 or ((TD.speedMult == 2) and 3 or ((TD.speedMult == 3) and 4 or 1))
 	updateHUD()
 end)
 
-local function openPauseMenu()
+function FN.openPauseMenu()
 	if not TD.active or TD.over then return end
 	TD.paused = true
-	if not UI.pauseOverlay then
-		local ov = Instance.new("TextButton")
-		ov.Size = UDim2.fromScale(1, 1)
-		ov.BackgroundColor3 = Color3.fromRGB(6, 8, 18)
-		ov.BackgroundTransparency = 0.42
-		ov.Text = ""
-		ov.AutoButtonColor = false
-		ov.Active = true
-		ov.Modal = true
-		ov.BorderSizePixel = 0
-		ov.ZIndex = 58
-		ov.Visible = false
-		ov.Parent = mainFrame
-		addCorner(ov, 14)
+	if UI.pauseOverlay and UI.pauseOverlay.Parent then UI.pauseOverlay:Destroy() UI.pauseOverlay = nil end
 
-		local box = Instance.new("TextButton")
-		box.Size = UDim2.fromOffset(254, 182)
-		box.Position = UDim2.fromScale(0.5, 0.5)
-		box.AnchorPoint = Vector2.new(0.5, 0.5)
-		box.BackgroundColor3 = Color3.fromRGB(22, 26, 52)
-		box.Text = ""
-		box.AutoButtonColor = false
-		box.Active = true
-		box.Modal = true
-		box.BorderSizePixel = 0
-		box.ZIndex = 59
-		box.Parent = ov
-		addCorner(box, 14)
-		addStroke(box, THEME.TextGold, 2.2)
-		addGradient(box, Color3.fromRGB(36, 40, 78), Color3.fromRGB(16, 18, 38), 95)
+	local ov = Instance.new("TextButton")
+	ov.Size = UDim2.fromScale(1, 1)
+	ov.BackgroundColor3 = Color3.fromRGB(6, 8, 18)
+	ov.BackgroundTransparency = 0.42
+	ov.Text = ""
+	ov.AutoButtonColor = false
+	ov.Active = true
+	ov.Modal = true
+	ov.BorderSizePixel = 0
+	ov.ZIndex = 58
+	ov.Parent = mainFrame
+	addCorner(ov, 14)
 
-		local ttl = Instance.new("TextLabel")
-		ttl.Size = UDim2.new(1, 0, 0, 32)
-		ttl.Position = UDim2.fromOffset(0, 8)
-		ttl.BackgroundTransparency = 1
-		ttl.Text = "TẠM DỪNG"
-		ttl.TextColor3 = THEME.TextGold
-		ttl.Font = THEME.FontHead
-		ttl.TextSize = 15
-		ttl.ZIndex = 60
-		ttl.Parent = box
-		addTextOutline(ttl, 1.5, THEME.Outline)
+	local box = Instance.new("TextButton")
+	box.Size = UDim2.fromOffset(446, 198)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.BackgroundColor3 = Color3.fromRGB(20, 24, 48)
+	box.Text = ""
+	box.AutoButtonColor = false
+	box.Active = true
+	box.Modal = true
+	box.BorderSizePixel = 0
+	box.ZIndex = 59
+	box.Parent = ov
+	addCorner(box, 14)
+	addStroke(box, THEME.TextGold, 2.2)
+	addGradient(box, Color3.fromRGB(34, 38, 76), Color3.fromRGB(14, 16, 36), 95)
 
-		local resUrl, quitUrl = getMapImageAsset("pm_resume"), getMapImageAsset("pm_quit")
-		local resBtn, quitBtn
-		if resUrl then
-			resBtn = Instance.new("ImageButton")
-			resBtn.Size = UDim2.fromOffset(186, 56)
-			resBtn.Position = UDim2.new(0.5, -93, 0, 46)
-			resBtn.BackgroundTransparency = 1
-			resBtn.Image = resUrl
-			resBtn.ScaleType = Enum.ScaleType.Fit
-			resBtn.AutoButtonColor = false
-			resBtn.ZIndex = 60
-			resBtn.Parent = box
-		else
-			resBtn = makeArcadeBtn(box, "Tiếp Tục", UDim2.fromOffset(186, 48), UDim2.new(0.5, -93, 0, 48), Color3.fromRGB(54, 214, 88), Color3.fromRGB(22, 146, 52), 11, { TextSize = 14, ZIndex = 60, Depth = 4 })
-		end
-		if quitUrl then
-			quitBtn = Instance.new("ImageButton")
-			quitBtn.Size = UDim2.fromOffset(186, 56)
-			quitBtn.Position = UDim2.new(0.5, -93, 0, 110)
-			quitBtn.BackgroundTransparency = 1
-			quitBtn.Image = quitUrl
-			quitBtn.ScaleType = Enum.ScaleType.Fit
-			quitBtn.AutoButtonColor = false
-			quitBtn.ZIndex = 60
-			quitBtn.Parent = box
-		else
-			quitBtn = makeArcadeBtn(box, "Thoát", UDim2.fromOffset(186, 48), UDim2.new(0.5, -93, 0, 112), Color3.fromRGB(224, 58, 66), Color3.fromRGB(158, 24, 34), 11, { TextSize = 14, ZIndex = 60, Depth = 4 })
-		end
+	local ttl = Instance.new("TextLabel")
+	ttl.Size = UDim2.new(1, 0, 0, 30)
+	ttl.Position = UDim2.fromOffset(0, 8)
+	ttl.BackgroundTransparency = 1
+	ttl.Text = "TẠM DỪNG & CÀI ĐẶT NHANH"
+	ttl.TextColor3 = THEME.TextGold
+	ttl.Font = THEME.FontHead
+	ttl.TextSize = 14
+	ttl.ZIndex = 60
+	ttl.Parent = box
+	addTextOutline(ttl, 1.5, THEME.Outline)
 
-		resBtn.MouseButton1Click:Connect(function()
-			ov.Visible = false
-			TD.paused = false
+	-- 3 tinh nang cai dat nhanh (Toi uu FPS, An 3D nen, Am thanh SFX + Am luong)
+	local function addQuickToggle(yPos, titleTxt, isOn, onToggle)
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, -24, 0, 38)
+		row.Position = UDim2.fromOffset(12, yPos)
+		row.BackgroundColor3 = Color3.fromRGB(28, 32, 60)
+		row.BorderSizePixel = 0
+		row.ZIndex = 60
+		row.Parent = box
+		addCorner(row, 9)
+		addStroke(row, Color3.fromRGB(78, 86, 134), 1.4)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -86, 1, 0)
+		lbl.Position = UDim2.fromOffset(12, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Text = titleTxt
+		lbl.TextColor3 = THEME.TextMain
+		lbl.Font = THEME.FontHead
+		lbl.TextSize = 11
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.ZIndex = 61
+		lbl.Parent = row
+
+		local sw = Instance.new("TextButton")
+		sw.Size = UDim2.fromOffset(50, 24)
+		sw.Position = UDim2.new(1, -60, 0.5, -12)
+		sw.BackgroundColor3 = isOn and Color3.fromRGB(62, 198, 92) or Color3.fromRGB(68, 76, 108)
+		sw.Text = ""
+		sw.AutoButtonColor = false
+		sw.BorderSizePixel = 0
+		sw.ZIndex = 61
+		sw.Parent = row
+		addCorner(sw, 99)
+		addStroke(sw, THEME.Outline, 1.4)
+
+		local knob = Instance.new("Frame")
+		knob.Size = UDim2.fromOffset(18, 18)
+		knob.Position = isOn and UDim2.fromOffset(28, 3) or UDim2.fromOffset(4, 3)
+		knob.BackgroundColor3 = Color3.fromRGB(236, 240, 248)
+		knob.BorderSizePixel = 0
+		knob.ZIndex = 62
+		knob.Parent = sw
+		addCorner(knob, 99)
+		addStroke(knob, THEME.Outline, 1.2)
+
+		sw.MouseButton1Click:Connect(function()
+			local nv = onToggle()
+			sw.BackgroundColor3 = nv and Color3.fromRGB(62, 198, 92) or Color3.fromRGB(68, 76, 108)
+			knob.Position = nv and UDim2.fromOffset(28, 3) or UDim2.fromOffset(4, 3)
 		end)
-		quitBtn.MouseButton1Click:Connect(function()
-			ov.Visible = false
-			TD.paused = false
-			goLobby()
-		end)
-		UI.pauseOverlay = ov
 	end
-	UI.pauseOverlay.Visible = true
+
+	addQuickToggle(42, "Tối ưu FPS (Giảm hiệu ứng mượt máy)", saveState.LowFx, function()
+		saveState.LowFx = not saveState.LowFx
+		saveData()
+		return saveState.LowFx
+	end)
+	addQuickToggle(86, "Ẩn 3D nền khi chơi (Siêu mượt)", saveState.Hide3D, function()
+		saveState.Hide3D = not saveState.Hide3D
+		saveData()
+		if UI.apply3dState then UI.apply3dState() end
+		return saveState.Hide3D
+	end)
+	-- Hang 3 nut chu binh thuong gon dep o day: TIEP TUC | CHOI LAI | THOAT
+	local function makePmBtn(xOff, txt, c1, c2)
+		return makeArcadeBtn(box, txt, UDim2.fromOffset(134, 40), UDim2.fromOffset(xOff, 140), c1, c2, 10, { TextSize = 13, TextColor = Color3.fromRGB(255, 255, 255), ZIndex = 60, Depth = 4 })
+	end
+
+	local resBtn    = makePmBtn(12,  "TIẾP TỤC", Color3.fromRGB(54, 214, 88),  Color3.fromRGB(22, 146, 52))
+	local replayBtn = makePmBtn(156, "CHƠI LẠI", Color3.fromRGB(42, 172, 242), Color3.fromRGB(18, 92, 198))
+	local quitBtn   = makePmBtn(300, "THOÁT",    Color3.fromRGB(224, 58, 66),  Color3.fromRGB(158, 24, 34))
+
+	resBtn.MouseButton1Click:Connect(function()
+		ov.Visible = false
+		TD.paused = false
+	end)
+	replayBtn.MouseButton1Click:Connect(function()
+		ov.Visible = false
+		TD.paused = false
+		FN.startNewMatch()
+	end)
+	quitBtn.MouseButton1Click:Connect(function()
+		ov.Visible = false
+		TD.paused = false
+		FN.goLobby()
+	end)
+
+	UI.pauseOverlay = ov
 end
 
-UI.pauseBtn.MouseButton1Click:Connect(openPauseMenu)
+UI.pauseBtn.MouseButton1Click:Connect(FN.openPauseMenu)
 
-local function apply3dState()
+function FN.apply3dState()
 	pcall(function()
 		RunService:Set3dRenderingEnabled(not (saveState.Hide3D and mainFrame.Visible))
 	end)
 end
-UI.apply3dState = apply3dState
+UI.apply3dState = FN.apply3dState
 
-local function minimizeMenu()
-	if TD.active then TD.paused = true UI.pauseLbl.Text = "▶" end
+function FN.minimizeMenu()
+	if TD.active and not TD.over then TD.paused = true end
 	mainFrame.Visible = false
 	backdrop.Visible = false
 	floatBtn.Visible = true
-	apply3dState()
+	FN.apply3dState()
 end
 
-local function restoreMenu()
+function FN.restoreMenu()
 	floatBtn.Visible = false
 	mainFrame.Visible = true
 	backdrop.Visible = true
-	apply3dState()
+	if UI.pauseOverlay then UI.pauseOverlay.Visible = false end
+	if UI.resumeOverlay then UI.resumeOverlay.Visible = false end
+	if TD.active and not TD.over then TD.paused = false end
+	FN.apply3dState()
 end
 
 screenGui.Destroying:Connect(function()
-	pcall(function() RunService:Set3dRenderingEnabled(true) end)
+	pcall(function()
+		if TD.active and not TD.over then FN.saveActiveMatch() end
+		RunService:Set3dRenderingEnabled(true)
+	end)
 end)
-apply3dState()
+FN.apply3dState()
 
-UI.minBtn.MouseButton1Click:Connect(minimizeMenu)
-floatBtn.MouseButton1Click:Connect(function() if not floatDragged then restoreMenu() end end)
+UI.minBtn.MouseButton1Click:Connect(FN.minimizeMenu)
+floatBtn.MouseButton1Click:Connect(function() if not floatDragged then FN.restoreMenu() end end)
 -- Hop thoai Xac Nhan Thoat Game gon gang (khong long khung ngoai lon)
-local function openExitConfirm()
+function FN.openExitConfirm()
 	if not UI.exitOverlay then
 		local ov = Instance.new("TextButton")
 		ov.Size = UDim2.fromScale(1, 1)
@@ -6536,7 +8972,7 @@ local function openExitConfirm()
 		cancelB.MouseButton1Click:Connect(function() ov.Visible = false end)
 		ov.MouseButton1Click:Connect(function() ov.Visible = false end)
 		okB.MouseButton1Click:Connect(function()
-			saveData()
+			if TD.active and not TD.over then FN.saveActiveMatch() else saveData() end
 			screenGui:Destroy()
 		end)
 		UI.exitOverlay = ov
@@ -6546,17 +8982,17 @@ end
 
 UI.closeBtn.MouseButton1Click:Connect(function()
 	if gamePage.Visible and TD.active and not TD.over then
-		openPauseMenu()
+		FN.openPauseMenu()
 	else
-		openExitConfirm()
+		FN.openExitConfirm()
 	end
 end)
-UI.lobbyExitBtn.MouseButton1Click:Connect(openExitConfirm)
+UI.lobbyExitBtn.MouseButton1Click:Connect(FN.openExitConfirm)
 
 track(UserInputService.InputBegan:Connect(function(inp, gp)
 	if gp then return end
 	if inp.KeyCode == Enum.KeyCode.RightShift then
-		if mainFrame.Visible then minimizeMenu() else restoreMenu() end
+		if mainFrame.Visible then FN.minimizeMenu() else FN.restoreMenu() end
 	end
 end))
 
@@ -6578,8 +9014,10 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 	end
 
 	-- Xoay vong cong quai
-	if UI.portalVortex and UI.portalVortex.Parent then
-		UI.portalVortex.Rotation = (UI.portalVortex.Rotation + dt * 160) % 360
+	if UI.portalVortices then
+		for pi, vx in ipairs(UI.portalVortices) do
+			if vx and vx.Parent then vx.Rotation = (vx.Rotation + dt * (160 + (pi - 1) * 35)) % 360 end
+		end
 	end
 
 	-- Hoi chieu Thien Thach
@@ -6614,15 +9052,17 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 		if vh.Node and vh.Node.Parent then
 			vh.Node.Rotation = (vh.Node.Rotation + dt * 260) % 360
 		end
-		local vDps = (48 + TD.wave * 12) * dt
+		local vdLv = (saveState.SkillUpgrades and saveState.SkillUpgrades.void) or 0
+		local vMult = (1 + (saveState.Upgrades.dmg or 0) * 0.08) * (1 + vdLv * 0.05)
 		for _, e in ipairs(TD.enemies) do
 			if not e.Dead then
 				local dx, dy = vh.X - e.X, vh.Y - e.Y
 				local d = math.sqrt(dx * dx + dy * dy)
-				if d <= 125 and d > 4 then
-					e.X += (dx / d) * 34 * dt
-					e.Y += (dy / d) * 34 * dt
-					damageEnemy(e, vDps, 0.5, 0.35, nil, nil, "Hố Đen")
+				if d <= 135 and d > 4 then
+					e.X += (dx / d) * 42 * dt
+					e.Y += (dy / d) * 42 * dt
+					local vDps = (135 + TD.wave * 38 + e.MaxHP * (e.Def.Boss and 0.025 or 0.065)) * vMult * dt
+					damageEnemy(e, vDps, 0.45, 0.40, nil, nil, "Hố Đen")
 				end
 			end
 		end
@@ -6658,16 +9098,60 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 				damageEnemy(e, e.PoisonDps * dt)
 				if e.Dead then table.remove(TD.enemies, i) continue end
 			end
+			if e.BurnTimer and e.BurnTimer > 0 then
+				e.BurnTimer = math.max(0, e.BurnTimer - dt)
+				e.BurnTick = (e.BurnTick or 0) + dt
+				if e.BurnTick >= 0.5 then
+					local chunk = (e.BurnDps or 20) * e.BurnTick
+					e.BurnTick = 0
+					damageEnemy(e, chunk, nil, nil, nil, nil, e.BurnSrc or "Tháp Lửa")
+					if not e.Dead then
+						FN.spawnExplosionRing(e.X, e.Y, 10, Color3.fromRGB(248, 122, 34))
+					end
+				end
+				if e.Dead then table.remove(TD.enemies, i) continue end
+			end
 			if e.SlowTimer > 0 then
 				e.SlowTimer = math.max(0, e.SlowTimer - dt)
 				if e.SlowTimer == 0 then e.SlowFactor = 1 end
 			end
 			if e.FrostCoat then e.FrostCoat.Visible = (e.SlowTimer > 0) end
+			local stRow = e.Node and e.Node:FindFirstChild("StatusRow")
+			if stRow then
+				local bd = stRow:FindFirstChild("BurnDot")
+				local pd = stRow:FindFirstChild("PoisonDot")
+				local sd = stRow:FindFirstChild("SlowDot")
+				if bd then bd.Visible = ((e.BurnTimer or 0) > 0) end
+				if pd then pd.Visible = ((e.PoisonTimer or 0) > 0) end
+				if sd then sd.Visible = ((e.SlowTimer or 0) > 0) end
+			end
+			if e.Def.Healer and not e.Dead then
+				e.HealCd = (e.HealCd or 2.5) - dt
+				if e.HealCd <= 0 then
+					e.HealCd = 3.2
+					local healed = 0
+					for _, ally in ipairs(TD.enemies) do
+						if not ally.Dead and ally.HP < ally.MaxHP and math.sqrt((ally.X - e.X)^2 + (ally.Y - e.Y)^2) <= 90 then
+							local hAmt = math.max(12, math.floor(ally.MaxHP * 0.08))
+							ally.HP = math.min(ally.MaxHP, ally.HP + hAmt)
+							ally.HpFill.Size = UDim2.fromScale(math.clamp(ally.HP / ally.MaxHP, 0, 1), 1)
+							healed += 1
+							if healed >= 4 then break end
+						end
+					end
+					if healed > 0 then
+						FN.spawnExplosionRing(e.X, e.Y, 44, THEME.TextGreen)
+						spawnFloatingText(e.X, e.Y - 12, "+HỒI MÁU", THEME.TextGreen)
+					end
+				end
+			end
 			if e.HitFlash > 0 then
 				e.HitFlash = math.max(0, e.HitFlash - rawDt)
 				e.Body.BackgroundColor3 = Color3.fromRGB(224, 224, 232)
 			elseif e.SlowTimer > 0 then
 				e.Body.BackgroundColor3 = Color3.fromRGB(96, 186, 224)
+			elseif e.BurnTimer and e.BurnTimer > 0 then
+				e.Body.BackgroundColor3 = Color3.fromRGB(246, 118, 42)
 			elseif e.PoisonTimer > 0 then
 				e.Body.BackgroundColor3 = Color3.fromRGB(108, 214, 72)
 			else
@@ -6688,7 +9172,7 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 					local roll = math.random(1, 4)
 					if roll == 1 then
 						-- Goi 2-3 linh con tai vi tri Boss
-						spawnExplosionRing(e.X, e.Y, 44, Color3.fromRGB(178, 82, 224))
+						FN.spawnExplosionRing(e.X, e.Y, 44, Color3.fromRGB(178, 82, 224))
 						spawnFloatingText(e.X, e.Y - 12, "GỌI LÍNH!", THEME.TextPurple)
 						local pool = { "goblin", "spider", "skeleton" }
 						local cnt = e.Def.HeroBoss and 3 or 2
@@ -6709,14 +9193,14 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 						for _, tw in ipairs(TD.towers) do
 							if math.sqrt((tw.X - e.X)^2 + (tw.Y - e.Y)^2) <= 175 then
 								tw.FreezeTimer = math.max(tw.FreezeTimer or 0, 2.2)
-								spawnBeamLine(e.X, e.Y, tw.X, tw.Y, THEME.TextCyan, 4, 0.28)
-								spawnExplosionRing(tw.X, tw.Y, 26, THEME.TextCyan)
+								FN.spawnBeamLine(e.X, e.Y, tw.X, tw.Y, THEME.TextCyan, 4, 0.28)
+								FN.spawnExplosionRing(tw.X, tw.Y, 26, THEME.TextCyan)
 								spawnFloatingText(tw.X, tw.Y - 10, "ĐÓNG BĂNG!", THEME.TextCyan)
 								hit += 1
 								if hit >= 2 then break end
 							end
 						end
-						if hit > 0 then playSfx("freeze", 0.95) else e.SprintTimer = 1.8 end
+						if hit <= 0 then e.SprintTimer = 1.8 end
 					elseif roll == 3 then
 						-- Lam choang 1 thap gan nhat trong 2.0 giay + rung nhe
 						local nearT, bestD = nil, 170
@@ -6727,8 +9211,8 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 						if nearT then
 							nearT.StunTimer = math.max(nearT.StunTimer or 0, 2.0)
 							TD.shakeTime = math.max(TD.shakeTime or 0, 0.16)
-							spawnBeamLine(e.X, e.Y, nearT.X, nearT.Y, Color3.fromRGB(186, 86, 232), 4, 0.25)
-							spawnExplosionRing(nearT.X, nearT.Y, 28, Color3.fromRGB(186, 86, 232))
+							FN.spawnBeamLine(e.X, e.Y, nearT.X, nearT.Y, Color3.fromRGB(186, 86, 232), 4, 0.25)
+							FN.spawnExplosionRing(nearT.X, nearT.Y, 28, Color3.fromRGB(186, 86, 232))
 							spawnFloatingText(nearT.X, nearT.Y - 10, "CHOÁNG!", THEME.TextPurple)
 						else
 							e.SprintTimer = 2.0
@@ -6738,11 +9222,11 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 							local heal = math.floor(e.MaxHP * 0.04)
 							e.HP = math.min(e.MaxHP, e.HP + heal)
 							e.HpFill.Size = UDim2.fromScale(math.clamp(e.HP / e.MaxHP, 0, 1), 1)
-							spawnExplosionRing(e.X, e.Y, 44, Color3.fromRGB(186, 86, 232))
+							FN.spawnExplosionRing(e.X, e.Y, 44, Color3.fromRGB(186, 86, 232))
 							spawnFloatingText(e.X, e.Y, "+" .. formatNum(heal) .. " HP", THEME.TextPurple)
 						else
 							e.SprintTimer = 2.0
-							spawnExplosionRing(e.X, e.Y, 36, THEME.TextRed)
+							FN.spawnExplosionRing(e.X, e.Y, 36, THEME.TextRed)
 							spawnFloatingText(e.X, e.Y - 12, "TĂNG TỐC!", THEME.TextRed)
 						end
 					end
@@ -6760,7 +9244,7 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 						end
 						if nearT then
 							nearT.StunTimer = math.max(nearT.StunTimer or 0, 1.3)
-							spawnExplosionRing(nearT.X, nearT.Y, 22, THEME.TextGold)
+							FN.spawnExplosionRing(nearT.X, nearT.Y, 22, THEME.TextGold)
 							spawnFloatingText(nearT.X, nearT.Y - 10, "CHOÁNG!", THEME.TextGold)
 						end
 					elseif e.Kind == "wraith" or e.Kind == "skeleton" then
@@ -6771,7 +9255,7 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 						end
 						if nearT then
 							nearT.FreezeTimer = math.max(nearT.FreezeTimer or 0, 1.5)
-							spawnBeamLine(e.X, e.Y, nearT.X, nearT.Y, THEME.TextCyan, 3, 0.22)
+							FN.spawnBeamLine(e.X, e.Y, nearT.X, nearT.Y, THEME.TextCyan, 3, 0.22)
 							spawnFloatingText(nearT.X, nearT.Y - 10, "ĐÓNG BĂNG!", THEME.TextCyan)
 						end
 					elseif (e.Kind == "scorpion" or e.Elite) and #TD.enemies < 32 then
@@ -6789,13 +9273,19 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 				end
 			end
 
-			local wp = TD.pathPoints[e.WpIdx]
+			local pathPts = e.Path or TD.pathPoints
+			local wp = pathPts[e.WpIdx]
 			if wp then
 				local dx, dy = wp.x - e.X, wp.y - e.Y
 				local dist = math.sqrt(dx * dx + dy * dy)
 				local diffSpd = (getDiffDef(saveState.Difficulty).SpdMult or 1.0)
 				local sprintMult = (e.SprintTimer and e.SprintTimer > 0) and 1.65 or 1.0
-				local step = e.Def.Speed * diffSpd * e.SlowFactor * sprintMult * dt
+				local blkMult = 1.0
+				if e.BlockedTimer and e.BlockedTimer > 0 then
+					e.BlockedTimer = math.max(0, e.BlockedTimer - dt)
+					blkMult = 0.0
+				end
+				local step = e.Def.Speed * diffSpd * e.SlowFactor * sprintMult * blkMult * dt
 				if dist <= step then
 					e.X, e.Y = wp.x, wp.y
 					e.WpIdx += 1
@@ -6853,21 +9343,20 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 				if not e.Dead and math.sqrt((e.X - tr.X)^2 + (e.Y - tr.Y)^2) <= 22 then
 					triggered = true
 					if tr.Def.Id == "mine" then
-						local mDmg = (tr.Def.Damage + TD.wave * 20 + math.floor(e.MaxHP * (e.Def.Boss and 0.04 or 0.12))) * (1 + (saveState.Upgrades.dmg or 0) * 0.08)
-						playSfx("explosion", 0.95)
-						spawnExplosionRing(tr.X, tr.Y, tr.Def.Splash or 68, tr.Def.Color)
+						local mDmg = (tr.Def.Damage + TD.wave * 55 + math.floor(e.MaxHP * (e.Def.Boss and 0.08 or 0.24))) * (1 + (saveState.Upgrades.dmg or 0) * 0.10) * (1 + ((saveState.SkillUpgrades and saveState.SkillUpgrades.mine) or 0) * 0.05)
+						FN.spawnExplosionRing(tr.X, tr.Y, tr.Def.Splash or 82, tr.Def.Color)
 						for _, oe in ipairs(TD.enemies) do
-							if not oe.Dead and math.sqrt((oe.X - tr.X)^2 + (oe.Y - tr.Y)^2) <= (tr.Def.Splash or 68) then
+							if not oe.Dead and math.sqrt((oe.X - tr.X)^2 + (oe.Y - tr.Y)^2) <= (tr.Def.Splash or 82) then
 								damageEnemy(oe, mDmg, nil, nil, nil, nil, "Mìn Nổ")
 							end
 						end
 						tr.Uses = 0
 					else
-						local sDmg = (tr.Def.Damage + math.floor(e.MaxHP * (e.Def.Boss and 0.012 or 0.035))) * (1 + (saveState.Upgrades.dmg or 0) * 0.08)
-						damageEnemy(e, sDmg, tr.Def.Slow, 1.2, nil, nil, "Bẫy Gai")
-						spawnExplosionRing(tr.X, tr.Y, 16, tr.Def.Color)
+						local sDmg = (tr.Def.Damage + TD.wave * 18 + math.floor(e.MaxHP * (e.Def.Boss and 0.025 or 0.08))) * (1 + (saveState.Upgrades.dmg or 0) * 0.08) * (1 + ((saveState.SkillUpgrades and saveState.SkillUpgrades.spike) or 0) * 0.05)
+						damageEnemy(e, sDmg, tr.Def.Slow, 1.4, nil, nil, "Bẫy Gai")
+						FN.spawnExplosionRing(tr.X, tr.Y, 18, tr.Def.Color)
 						tr.Uses -= 1
-						tr.Cd = 0.55
+						tr.Cd = 0.50
 					end
 					break
 				end
@@ -6924,11 +9413,167 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 				end
 			end
 		end
-		if disabled then continue end
+		if disabled then
+			if t.LaserBeams then for _, bm in ipairs(t.LaserBeams) do if bm and bm.Parent then bm.Visible = false end end end
+			continue
+		end
 		if t.StunBadge and t.StunBadge.Visible then
 			t.StunBadge.Visible = false
 		end
-		if t.Def.Kind ~= "Buff" then
+		if t.Def.Kind == "Barracks" and t.Soldiers then
+			local bDmg = getTowerBuffMults(t)
+			for _, s in ipairs(t.Soldiers) do
+				if not s.Alive then
+					s.RespawnCd -= dt
+					if s.RespawnCd <= 0 then
+						s.Alive = true
+						s.X = t.X
+						s.Y = t.Y
+						local hpMult = (t.Branch == "Bảo Vệ") and 2.15 or ((t.Branch == "Chiến Binh") and 1.25 or 1.0)
+						s.MaxHP = math.floor((120 + t.Level * 55) * hpMult)
+						s.HP = s.MaxHP
+						s.OutCombat = 0
+						if s.Node then
+							s.Node.Position = UDim2.fromOffset(s.X, s.Y)
+							s.Node.Visible = true
+						end
+						if s.HpBar then s.HpBar.Size = UDim2.fromOffset(18, 3) end
+					end
+				else
+					local mdx = (s.TX or s.X) - s.X
+					local mdy = (s.TY or s.Y) - s.Y
+					local mdist = math.sqrt(mdx * mdx + mdy * mdy)
+					if mdist > 2 then
+						local mstep = math.min(mdist, 115 * dt)
+						s.X += (mdx / mdist) * mstep
+						s.Y += (mdy / mdist) * mstep
+						if s.Node then s.Node.Position = UDim2.fromOffset(s.X, s.Y) end
+					end
+					s.AtkCd = math.max(0, s.AtkCd - dt)
+					local tgt, bestD = nil, 38
+					for _, e in ipairs(TD.enemies) do
+						if not e.Dead then
+							local dd = math.sqrt((e.X - s.X)^2 + (e.Y - s.Y)^2)
+							if dd < bestD then bestD = dd tgt = e end
+						end
+					end
+					if tgt then
+						s.OutCombat = 0
+						tgt.BlockedTimer = 0.22
+						if s.AtkCd <= 0 then
+							s.AtkCd = math.max(0.40, t.FireRate)
+							local hitVal = t.Damage * (bDmg or 1)
+							damageEnemy(tgt, hitVal, nil, nil, nil, nil, t.Def.Name, t)
+							if t.Branch == "Chiến Binh" then
+								-- Chien Binh chem lan AoE 38px (55% ST)
+								FN.spawnExplosionRing(tgt.X, tgt.Y, 24, Color3.fromRGB(248, 122, 48))
+								for _, oe in ipairs(TD.enemies) do
+									if oe ~= tgt and not oe.Dead and math.sqrt((oe.X - tgt.X)^2 + (oe.Y - tgt.Y)^2) <= 38 then
+										damageEnemy(oe, hitVal * 0.55, nil, nil, nil, nil, t.Def.Name, t)
+									end
+								end
+							else
+								FN.spawnExplosionRing(tgt.X, tgt.Y, 12, THEME.TextCyan)
+							end
+						end
+						local defMult = (t.Branch == "Bảo Vệ") and 0.65 or 1.0
+						local inDmg = (tgt.Def.Damage or 1) * 14 * defMult * dt
+						s.HP -= inDmg
+						if t.Branch == "Bảo Vệ" then
+							-- Khien Bao Ve phan 35% ST len quai dang tan cong
+							local thorn = math.max(inDmg * 0.35, t.Damage * 0.35 * dt)
+							damageEnemy(tgt, thorn, nil, nil, nil, nil, t.Def.Name, t)
+						end
+						if s.HpBar then s.HpBar.Size = UDim2.fromOffset(math.max(1, math.floor(18 * math.clamp(s.HP / math.max(1, s.MaxHP), 0, 1))), 3) end
+						if s.HP <= 0 then
+							s.Alive = false
+							s.RespawnCd = 5.5
+							if s.Node then s.Node.Visible = false end
+						end
+					else
+						s.OutCombat = (s.OutCombat or 0) + dt
+						if s.OutCombat >= 2.0 and s.HP < s.MaxHP then
+							local regenRate = (t.Branch == "Bảo Vệ") and 0.20 or 0.12
+							s.HP = math.min(s.MaxHP, s.HP + s.MaxHP * regenRate * dt)
+							if s.HpBar then s.HpBar.Size = UDim2.fromOffset(math.max(1, math.floor(18 * math.clamp(s.HP / math.max(1, s.MaxHP), 0, 1))), 3) end
+						end
+					end
+				end
+			end
+		elseif t.Def.Kind == "Laser" and (t.Level or 1) >= 4 then
+			local bDmg, bRate, bRange = getTowerBuffMults(t)
+			local effRange = t.Range * (bRange or 1)
+			local maxBeams = (t.Level >= 5 and t.Branch == "Siêu Tốc") and 4 or ((t.Level >= 5) and 3 or 2)
+			local cands = {}
+			for _, e in ipairs(TD.enemies) do
+				if not e.Dead and math.sqrt((e.X - t.X)^2 + (e.Y - t.Y)^2) <= effRange then
+					table.insert(cands, e)
+				end
+			end
+			local mode = t.TargetMode or "First"
+			table.sort(cands, function(a, b)
+				if mode == "Strong" then return a.HP > b.HP
+				elseif mode == "Weak" then return a.HP < b.HP
+				else return a.Progress > b.Progress end
+			end)
+			t.LaserBeams = t.LaserBeams or {}
+			local rageDmg = ((TD.rageTimer or 0) > 0) and 1.50 or 1.0
+			local rageRate = ((TD.rageTimer or 0) > 0) and 0.60 or 1.0
+			local dpsPerBeam = (t.Damage * bDmg * rageDmg) / math.max(0.12, t.FireRate * bRate * rageRate)
+			local activeCount = math.min(maxBeams, #cands)
+			if activeCount > 0 then
+				t.Turret.Rotation = math.deg(math.atan2(cands[1].Y - t.Y, cands[1].X - t.X))
+			end
+			for bi = 1, math.max(activeCount, #t.LaserBeams) do
+				local bm = t.LaserBeams[bi]
+				if bi <= activeCount then
+					local tgt = cands[bi]
+					if not (bm and bm.Parent) then
+						bm = Instance.new("Frame")
+						bm.AnchorPoint = Vector2.new(0.5, 0.5)
+						bm.BackgroundColor3 = Color3.fromRGB(242, 72, 172)
+						bm.BackgroundTransparency = 0.14
+						bm.BorderSizePixel = 0
+						bm.ZIndex = 20
+						bm.Parent = UI.fxLayer
+						addCorner(bm, 99)
+						addStroke(bm, Color3.fromRGB(255, 164, 224), 1.4)
+						local core = Instance.new("Frame")
+						core.Size = UDim2.new(1, 0, 0, 3)
+						core.Position = UDim2.fromScale(0.5, 0.5)
+						core.AnchorPoint = Vector2.new(0.5, 0.5)
+						core.BackgroundColor3 = Color3.fromRGB(255, 250, 232)
+						core.BorderSizePixel = 0
+						core.ZIndex = 21
+						core.Parent = bm
+						addCorner(core, 99)
+						local tip = Instance.new("Frame")
+						tip.Size = UDim2.fromOffset(12, 12)
+						tip.Position = UDim2.fromScale(1, 0.5)
+						tip.AnchorPoint = Vector2.new(0.5, 0.5)
+						tip.BackgroundColor3 = Color3.fromRGB(255, 236, 168)
+						tip.BorderSizePixel = 0
+						tip.ZIndex = 22
+						tip.Parent = bm
+						addCorner(tip, 99)
+						addStroke(tip, Color3.fromRGB(246, 92, 186), 1.6)
+						t.LaserBeams[bi] = bm
+					end
+					local ldx, ldy = tgt.X - t.X, tgt.Y - t.Y
+					local ldist = math.max(2, math.sqrt(ldx * ldx + ldy * ldy))
+					local pulse = math.sin(os.clock() * 28 + bi) * 1.2
+					bm.Size = UDim2.fromOffset(ldist, ((t.Level >= 4) and 7 or 6) + pulse)
+					bm.Position = UDim2.fromOffset((t.X + tgt.X) * 0.5, (t.Y + tgt.Y) * 0.5)
+					bm.Rotation = math.deg(math.atan2(ldy, ldx))
+					bm.Visible = true
+					local hitDmg = dpsPerBeam * dt
+					if (tgt.PoisonTimer or 0) > 0 then hitDmg *= 1.25 end
+					damageEnemy(tgt, hitDmg, nil, nil, nil, nil, t.Def.Name, t)
+				elseif bm and bm.Parent then
+					bm.Visible = false
+				end
+			end
+		elseif t.Def.Kind ~= "Buff" then
 			t.Cooldown = math.max(0, t.Cooldown - dt)
 			local bDmg, bRate, bRange = getTowerBuffMults(t)
 			local effRange = t.Range * (bRange or 1)
@@ -6951,8 +9596,48 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 				if t.Cooldown <= 0 then
 					local rageDmg = ((TD.rageTimer or 0) > 0) and 1.50 or 1.0
 					local rageRate = ((TD.rageTimer or 0) > 0) and 0.60 or 1.0
-					t.Cooldown = math.max(0.12, t.FireRate * bRate * rageRate)
+					t.Cooldown = math.max(0.08, t.FireRate * bRate * rageRate)
 					fireTower(t, bestE, t.Damage * bDmg * rageDmg)
+				end
+			end
+		end
+	end
+
+	-- Cap nhat Dam May Sam Set vinh vien cua Loi Dien Cap 4+
+	if TD.stormClouds and #TD.stormClouds > 0 then
+		for ci = #TD.stormClouds, 1, -1 do
+			local cl = TD.stormClouds[ci]
+			if not (cl.Node and cl.Node.Parent) then
+				table.remove(TD.stormClouds, ci)
+			else
+				cl.StrikeCd = math.max(0, (cl.StrikeCd or 0) - dt)
+				local bestE, bestScore = nil, -1
+				for _, e in ipairs(TD.enemies) do
+					if not e.Dead then
+						local d = math.sqrt((e.X - cl.X)^2 + (e.Y - cl.Y)^2)
+						local sc = (e.Progress or 0) - d * 0.25
+						if bestE == nil or sc > bestScore then bestScore = sc bestE = e end
+					end
+				end
+				if bestE then
+					local tx, ty = bestE.X, bestE.Y - 24
+					local dx, dy = tx - cl.X, ty - cl.Y
+					local d = math.sqrt(dx * dx + dy * dy)
+					if d > 4 then
+						local mv = math.min(d, 120 * dt)
+						cl.X += (dx / d) * mv
+						cl.Y += (dy / d) * mv
+					end
+					cl.Node.Position = UDim2.fromOffset(cl.X, cl.Y + math.sin(os.clock() * 4 + ci) * 2)
+					if d <= 36 and cl.StrikeCd <= 0 then
+						cl.StrikeCd = 0.75
+						local baseD = (cl.Tower and cl.Tower.Damage) or 40
+						local cDmg = math.max(1, baseD * 0.20 * (cl.PowerMult or 1))
+						local boltCol = ((cl.PowerMult or 1) > 1.01) and Color3.fromRGB(252, 212, 78) or Color3.fromRGB(118, 242, 255)
+						FN.spawnLightningBolt(cl.X, cl.Y + 6, bestE.X, bestE.Y, boltCol)
+						FN.spawnHitSparks(bestE.X, bestE.Y, boltCol, 2)
+						damageEnemy(bestE, cDmg, nil, nil, nil, nil, "Lôi Điện", cl.Tower)
+					end
 				end
 			end
 		end
@@ -6969,20 +9654,36 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 		local step = p.Speed * dt
 		if dist <= step + 4 then
 			if p.Splash then
-				playSfx("explosion", 1.15)
-				spawnExplosionRing(p.TX, p.TY, p.Splash, p.Color)
+				FN.spawnExplosionRing(p.TX, p.TY, p.Splash, p.Color)
+				FN.spawnHitSparks(p.TX, p.TY, Color3.fromRGB(255, 178, 62), 5)
 				for _, e in ipairs(TD.enemies) do
 					if not e.Dead then
 						local ed = math.sqrt((e.X - p.TX)^2 + (e.Y - p.TY)^2)
 						if ed <= p.Splash then
-							damageEnemy(e, p.Damage, p.Slow, p.SlowDur, p.PoisonDps, p.PoisonDur, p.SrcName)
+							local spDmg = p.Damage
+							if (e.SlowTimer or 0) > 0 then
+								local shatter = math.min(e.Def.Boss and 180 or 120, math.floor(e.MaxHP * 0.04))
+								spDmg = p.Damage * 1.30 + shatter
+								spawnFloatingText(e.X, e.Y - 12, "VỠ BĂNG!", THEME.TextCyan)
+							end
+							if p.SrcName == "Đại Bác" then
+								e.BlockedTimer = math.max(e.BlockedTimer or 0, e.Def.Boss and 0.15 or 0.40)
+							end
+							damageEnemy(e, spDmg, p.Slow, p.SlowDur, p.PoisonDps, p.PoisonDur, p.SrcName, p.SrcTower)
 						end
 					end
 				end
 			elseif p.Target and not p.Target.Dead then
-				if p.Slow then spawnExplosionRing(p.TX, p.TY, 18, THEME.TextCyan) end
-				if p.PoisonDps then spawnExplosionRing(p.TX, p.TY, 16, THEME.TextGreen) end
-				damageEnemy(p.Target, p.Damage, p.Slow, p.SlowDur, p.PoisonDps, p.PoisonDur, p.SrcName)
+				if p.Slow then
+					FN.spawnExplosionRing(p.TX, p.TY, 20, THEME.TextCyan)
+					FN.spawnHitSparks(p.TX, p.TY, Color3.fromRGB(168, 242, 255), 3)
+				elseif p.PoisonDps then
+					FN.spawnExplosionRing(p.TX, p.TY, 18, THEME.TextGreen)
+					FN.spawnHitSparks(p.TX, p.TY, Color3.fromRGB(152, 248, 96), 3)
+				else
+					FN.spawnHitSparks(p.TX, p.TY, p.Color or THEME.TextGold, 2)
+				end
+				damageEnemy(p.Target, p.Damage, p.Slow, p.SlowDur, p.PoisonDps, p.PoisonDur, p.SrcName, p.SrcTower)
 			end
 			if p.Node and p.Node.Parent then p.Node:Destroy() end
 			table.remove(TD.projectiles, i)
@@ -6994,21 +9695,40 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 		end
 	end
 
+	if TD.drops and #TD.drops > 0 then
+		for di = #TD.drops, 1, -1 do
+			local dr = TD.drops[di]
+			dr.Life -= rawDt
+			if dr.Collected or dr.Life <= 0 or not (dr.Node and dr.Node.Parent) then
+				if dr.Node and dr.Node.Parent then dr.Node:Destroy() end
+				table.remove(TD.drops, di)
+			else
+				dr.Node.Position = UDim2.fromOffset(dr.X, dr.Y + math.sin(os.clock() * 5 + di) * 2.5)
+				if dr.Life < 2.2 then
+					dr.Node.Visible = (math.floor(os.clock() * 8) % 2 == 0)
+				end
+			end
+		end
+	end
+
 	-- Kiem tra hoan thanh dot quai + thuong Sao + Tu Dong Goi Dot
 	if not TD.waveSpawning and #TD.enemies == 0 and TD.wave > 0 then
 		if (not TD.map.Endless) and TD.wave >= TD.map.Waves then
 			finishMatch(true)
-		elseif UI.waveBtnLbl.Text == "ĐANG CHIẾN..." then
+		elseif UI.waveBtnLbl.Text == "ĐANG CHIẾN..." and TD.waveCleared ~= TD.wave then
+			TD.waveCleared = TD.wave
+			UI.waveBtnLbl.Text = "GỌI ĐỢT " .. tostring(TD.wave + 1)
 			addQuestProg("wave", 1)
 			local bonus = 35 + TD.wave * 10
-			TD.gold += bonus
+			local interest = math.min(350, math.floor((TD.gold or 0) * 0.05))
+			TD.gold += bonus + interest
+			FN.saveActiveMatch()
 			local wStars = math.max(2, math.floor(2 * (getDiffDef(saveState.Difficulty).StarMult or 1) + 0.5))
 			local endlessExtra = 0
 			if TD.map.Endless and TD.wave % 5 == 0 then
 				local tier = math.floor(TD.wave / 5)
 				endlessExtra = 5 + tier * 5
 				wStars += endlessExtra
-				playSfx("victory", 1.15)
 			end
 			saveState.Stars += wStars
 			if TD.wave > (saveState.BestWave[TD.map.Id] or 0) then
@@ -7016,10 +9736,11 @@ track(RunService.Heartbeat:Connect(function(rawDt)
 			end
 			saveData()
 			TD.autoTimer = 2.4
+			local intTxt = (interest > 0) and (" (+" .. interest .. "V lãi 5%)") or ""
 			if endlessExtra > 0 then
-				showToast("MỐC VÔ TẬN ĐỢT " .. TD.wave .. "! Thưởng +" .. bonus .. " Vàng & +" .. wStars .. " Sao!", THEME.TextGold, 3.0)
+				showToast("MỐC VÔ TẬN ĐỢT " .. TD.wave .. "! +" .. bonus .. "V" .. intTxt .. " & +" .. wStars .. " Vàng sảnh!", THEME.TextGold, 3.0)
 			else
-				showToast("Xong Đợt " .. TD.wave .. "! Thưởng +" .. bonus .. " Vàng & +" .. wStars .. " Sao", THEME.TextGreen, 2.2)
+				showToast("Xong Đợt " .. TD.wave .. "! +" .. bonus .. "V" .. intTxt .. " & +" .. wStars .. " Vàng sảnh", THEME.TextGreen, 2.2)
 			end
 			updateHUD()
 		elseif TD.autoWave then
@@ -7039,7 +9760,7 @@ screenGui.Destroying:Connect(function()
 end)
 end)
 if not _ok then
-	local errMsg = "[ThuThanh2D v8.1 ERROR]: " .. tostring(_err)
+	local errMsg = "[ThuThanh2D v12.2 ERROR]: " .. tostring(_err)
 	warn(errMsg)
 	pcall(function()
 		local lp = game:GetService("Players").LocalPlayer
