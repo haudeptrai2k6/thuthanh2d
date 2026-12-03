@@ -1,5 +1,5 @@
 -- ============================================================
--- THU THANH 2D (TOWER DEFENSE) v12.2 - KHO DO + NUT TRON 3D + HOI MAU THANH + 3 SAO MAP + TOGGLE + XAC NHAN THOAT
+-- THU THANH 2D (TOWER DEFENSE) v12.3 - KHO DO + NUT TRON 3D + HOI MAU THANH + 3 SAO MAP + TOGGLE + XAC NHAN THOAT
 -- Full-Screen Mobile & PC | Tu dong luu ky luc | Phim tat PC: RightShift
 -- ============================================================
 local _ok, _err = pcall(function()
@@ -510,11 +510,11 @@ function FN.getMultiUpgradeCost(t, count)
 	return total
 end
 
-function FN.setBtnAfford(btn, face, afford)
+function FN.setBtnAfford(btn, face, afford, c1Ok, c2Ok)
 	if not (btn and face) then return end
 	pcall(function()
-		local c1 = afford and Color3.fromRGB(54, 206, 92) or Color3.fromRGB(218, 52, 58)
-		local c2 = afford and Color3.fromRGB(22, 138, 54) or Color3.fromRGB(142, 24, 32)
+		local c1 = afford and (c1Ok or Color3.fromRGB(54, 206, 92)) or Color3.fromRGB(186, 46, 54)
+		local c2 = afford and (c2Ok or Color3.fromRGB(22, 138, 54)) or Color3.fromRGB(118, 22, 30)
 		btn.BackgroundColor3 = darkenCol(c2, 0.56)
 		local g = face:FindFirstChildOfClass("UIGradient")
 		if g then
@@ -4758,8 +4758,8 @@ local function updateHUD()
 			local pSteps = (t.PendingMulti and t.PendingMulti > 1) and t.PendingMulti or 1
 			local showEvoCost = (pSteps > 1) and FN.getMultiUpgradeCost(t, pSteps) or upCost
 			local canEvo = (TD.gold >= showEvoCost)
-			FN.setBtnAfford(UI.evoABtn, UI.evoAFace, canEvo)
-			FN.setBtnAfford(UI.evoBBtn, UI.evoBFace, canEvo)
+			FN.setBtnAfford(UI.evoABtn, UI.evoAFace, canEvo, Color3.fromRGB(238, 102, 42), Color3.fromRGB(172, 42, 28))
+			FN.setBtnAfford(UI.evoBBtn, UI.evoBFace, canEvo, Color3.fromRGB(48, 174, 242), Color3.fromRGB(24, 92, 188))
 			local stepTag = (pSteps > 1) and (" +" .. tostring(pSteps)) or ""
 			if t.Def.Kind == "Barracks" then
 				UI.evoALbl.Text = "CHIẾN BINH" .. stepTag .. " (" .. formatNum(showEvoCost) .. "V)"
@@ -9760,7 +9760,7 @@ screenGui.Destroying:Connect(function()
 end)
 end)
 if not _ok then
-	local errMsg = "[ThuThanh2D v12.2 ERROR]: " .. tostring(_err)
+	local errMsg = "[ThuThanh2D v12.3 ERROR]: " .. tostring(_err)
 	warn(errMsg)
 	pcall(function()
 		local lp = game:GetService("Players").LocalPlayer
